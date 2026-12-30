@@ -1,0 +1,113 @@
+{
+  "state": "Auditoría de solo lectura del repositorio NixOS 26.11 en patrón Dendritic (flake-parts + import-tree + Home Manager embebido) en /home/enerby/audit-worktrees/ds-tr-1-arch (base f7b79ac). Estructura: flake.nix importa ./modules con import-tree; systems.nix configura flake-parts y systems=[x86_64-linux]; options.nix define options.dendritic.{userName,userDescription,sshAuthorizedKeys,hosts}; hosts.nix mapea config.dendritic.hosts a flake.nixosConfigurations; modules/hosts/*.nix (5 hosts: enerbypc, enerbydev, enerbywork, enerbyserver, enerbyservice) importan hardware desde ../_hardware/<host>.nix y aspectos por nombre desde config.flake.modules.nixos/homeManager; aspects/*.nix (36 aspectos NixOS) y aspects/home/*.nix (11 aspectos Home Manager) son módulos flake-parts exportados como flake.modules; modules/_hardware/*.nix y modules/_lib/*.nix quedan excluidos por import-tree por el prefijo _; dev/ contiene devShell y treefmt. Verificaciones ejecutadas: nix fmt -- --ci OK (59 archivos, 0 cambios); nix flake check --no-build OK (warning conocido unknown flake output 'modules'); eval de los 5 hosts drvPath OK; deadnix sin hallazgos; statix check modules emite 13 warnings repeated_keys (claves anidadas repetidas, p. ej. services.prometheus = {...}; services.prometheus.exporters.node = {...};). Hallazgos de arquitectura: no hay specialArgs; no hay mkEnableOption en aspectos; no hay doble registro flake.modules.nixos.host-*; todos los aspectos definidos se usan; un archivo = una característica se cumple salvo agrupaciones discutibles (server-monitoring con Prometheus/Grafana/Loki/Alloy en un archivo; dev-cli con gh+worktrunk+paquetes; edge-dokploy con Docker+bootstrap+firewall guard). Duplicaciones reales: server-secrets.nix repite la configuración sops de secrets-sops.nix (age.keyFile, generateKey=false, validateSopsFiles=true) en vez de importar el aspecto secrets-sops; virtualisation.docker.enable + networking.firewall.checkReversePath = loose se repiten en dev-infra.nix, server-ci.nix y edge-dokploy.nix; los 4 hardware Btrfs (pc/dev/work/server) repiten casi literalmente el mismo bloque de 3 subvolúmenes y swap; los hosts repiten networking.firewall.allowedTCPPorts=[22] o puertos de lan0; hostName se repite en cada host y en el texto de mk-ssh-welcome (el literal sí usa variable en hardening calls). Acoplamientos/dependencias implícitas: aspectos que tocan users.users.${userName} (dev-infra, network-manager) y server-nas asumen user-enerby; hardening-common toca services.openssh.settings sin importar openssh; server-secrets no importa secrets-sops; aspects capturan inputs y config.dendritic por closure en nivel flake-parts. Escalabilidad: para añadir un host hay que tocar modules/hosts/<host>.nix, modules/_hardware/<host>.nix, lista case en scripts/use-local-hardware.sh (línea 14), choice list en .github/workflows/host-build.yml (líneas 10-15), README/docs y CODEOWNERS; el inventario de hosts no está centralizado en una única fuente. Hardware: plantillas públicas sin UUIDs; enerbydev real usaría scripts/use-local-hardware.sh con git update-index --skip-worktree; el worktree de auditoría no tiene skip-worktree activo. Docs: README.md línea 23, docs/public/validation.md línea 15 y docs/public/storage-hibernation.md líneas 14,42,45 publican el UUID real de la swap LUKS de enerbydev (/dev/mapper/luks-24b26d54-...), en tensión con AGENTS.md regla 8; SECURITY.md línea 25 afirma 'Tailscale solo en dev' pero tailscale se importa en 4 hosts (dev/work/server/service); docs/public/architecture.md mermaid línea 42 muestra flake.modules.nixos.<host> que ya no existe; docs/internal/research/audit-dendritic.md describe hallazgos ya corregidos (doble registro host-*, aspects duplicados, energyserver) y puede confundir; docs/public/operations.md y hosts.md mezclan documentación de operación con detalles reales de hardware. Fuentes consultadas: docs oficiales Dendritic (github.com/mightyiam/dendritic), wiki.nixos.org, mynixos.com, flake-parts, import-tree y nixpkgs 26.11.",
+  "questions": [
+    {
+      "type": "predicate",
+      "name": "pureza_autoimport",
+      "instructions": "El repositorio cumple el auto-import Dendritic con import-tree: cada archivo bajo modules/ (salvo prefijo _) es un módulo flake-parts, los aspectos se exportan como flake.modules.nixos/homeManager y los hosts los componen por nombre, sin specialArgs ni doble registro.",
+      "criteria": {
+        "true": "La estructura real (flake.nix con import-tree ./modules, options.nix, hosts.nix, 5 hosts, 36+11 aspectos, _hardware/_lib excluidos por _) evidencia un patrón Dendritic correcto en lo esencial.",
+        "false": "Existen violaciones estructurales graves (p. ej. specialArgs, especialización por host fuera del patrón, import-tree ausente o doble registro activo) que invalidan el patrón."
+      }
+    },
+    {
+      "type": "predicate",
+      "name": "sin_special_args_ok",
+      "instructions": "La ausencia de specialArgs y el uso de options.dendritic.* como opciones propias compartidas es una solución aceptable para este repositorio multi-host, aunque se capturen por closure desde el nivel flake-parts.",
+      "criteria": {
+        "true": "Cumple la regla del repo (no specialArgs; opciones propias + let bindings) y funciona en evaluación para los 5 hosts.",
+        "false": "El uso de options.dendritic.* capturadas por closure constituye un defecto arquitectónico que debe sustituirse por specialArgs u otro mecanismo."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "refactor_sops",
+      "instructions": "¿Cuál es la mejor corrección para server-secrets.nix, que repite age.keyFile/generateKey/validateSopsFiles de secrets-sops.nix en vez de importar ese aspecto?",
+      "choices": [
+        { "value": "importar_secrets_sops", "description": "Hacer que server-secrets importe config.flake.modules.nixos.secrets-sops y sólo añada defaultSopsFile y los sops.secrets del servidor, eliminando la duplicación." },
+        { "value": "extraer_sops_core", "description": "Crear un aspecto sops-core con el módulo sops-nix y la configuración común; secrets-sops y server-secrets lo importan y sólo añaden lo específico." },
+        { "value": "mantener_duplicado", "description": "Dejar la duplicación actual porque cada host importa un solo aspecto de secretos y no hay conflicto hoy." },
+        { "value": "fusionar_en_un_solo_aspecto", "description": "Eliminar secrets-sops y poner todos los secretos (work/service/server) en un único aspecto compartido." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "duplicacion_docker_loose",
+      "instructions": "La combinación virtualisation.docker.enable = true + networking.firewall.checkReversePath = \"loose\" repetida en dev-infra.nix, server-ci.nix y edge-dokploy.nix debería extraerse a un aspecto reutilizable (p. ej. container-docker) para evitar deriva.",
+      "criteria": {
+        "true": "La misma pareja de opciones de red/contenedores aparece en tres aspectos y conviene unificarla en un aspecto común importado explícitamente.",
+        "false": "La duplicación es aceptable porque cada aspecto describe un servicio distinto y los valores podrían divergir por host."
+      }
+    },
+    {
+      "type": "predicate",
+      "name": "skip_worktree_fragil",
+      "instructions": "El mecanismo de hardware local con git update-index --skip-worktree (scripts/use-local-hardware.sh) es frágil y debe documentarse/automatizarse con salvaguardas (verificación de plantilla pública, bloqueo de git add -f, comprobación de UUIDs antes de commit).",
+      "criteria": {
+        "true": "Skip-worktree es un estado local fácil de romper o perder (checkout/reset/clon) y ya hay riesgo documentado de publicar hardware real; conviene salvaguardas y verificación en CI.",
+        "false": "Skip-worktree con el script actual es suficiente y no requiere salvaguardas adicionales."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "fuente_inventario_hosts",
+      "instructions": "¿Cómo debería resolverse la lista de hosts duplicada en scripts/use-local-hardware.sh, .github/workflows/host-build.yml, docs y plantillas?",
+      "choices": [
+        { "value": "derivar_de_flake", "description": "Derivar la lista de hosts de dendritic.hosts o de una opción/archivo manifiesto único (p. ej. options.dendritic.hostNames) y generar/validar listas en scripts y CI." },
+        { "value": "validar_coherencia_ci", "description": "Mantener las listas explícitas pero añadir un check en CI que verifique que host-build.yml, use-local-hardware.sh y docs coinciden con los hosts del flake." },
+        { "value": "mantener_actual", "description": "Mantener las listas hardcodeadas; el coste de añadir un host es bajo y el riesgo de deriva es aceptable." },
+        { "value": "eliminar_script_y_workflow", "description": "Eliminar use-local-hardware.sh y host-build.yml para no mantener listas duplicadas." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "uuid_publico_violacion",
+      "instructions": "Publicar el UUID real del mapper LUKS de enerbydev en README.md y docs/public (storage-hibernation.md, validation.md) viola la regla 8 de AGENTS.md (no commitear UUIDs reales ni detalles de hardware local en repo público) y debe sanitizarse.",
+      "criteria": {
+        "true": "El UUID real aparece en archivos públicos versionados y contradice explícitamente la normativa del repositorio.",
+        "false": "El UUID no es sensible y su publicación en docs públicas es aceptable."
+      }
+    },
+    {
+      "type": "predicate",
+      "name": "docs_arquitectura_obsoleta",
+      "instructions": "docs/public/architecture.md (diagrama con flake.modules.nixos.<host>) y docs/internal/research/audit-dendritic.md (hallazgos ya corregidos) están desactualizados y deben actualizarse o marcarse como históricos.",
+      "criteria": {
+        "true": "Hay referencias a mecanismos inexistentes (doble registro host-*) y a hallazgos ya resueltos que pueden inducir a error a mantenedores/agentes.",
+        "false": "La documentación refleja fielmente la arquitectura actual."
+      }
+    },
+    {
+      "type": "score",
+      "name": "pureza_dendritic",
+      "instructions": "¿Qué tan fiel es la arquitectura actual al patrón Dendritic (auto-import, aspectos, composición, sin specialArgs)?",
+      "levels": [
+        { "label": "Nula" }, { "label": "Baja" }, { "label": "Media" }, { "label": "Alta" }, { "label": "Máxima" }
+      ]
+    },
+    {
+      "type": "score",
+      "name": "mantenibilidad",
+      "instructions": "¿Qué tan mantenible es el repositorio considerando duplicaciones (sops, docker+loose, hardware, firewall de hosts), dependencias implícitas y documentación desactualizada?",
+      "levels": [
+        { "label": "Muy baja" }, { "label": "Baja" }, { "label": "Media" }, { "label": "Alta" }, { "label": "Muy alta" }
+      ]
+    },
+    {
+      "type": "score",
+      "name": "escalabilidad_multihost",
+      "instructions": "¿Qué tan escalable es añadir o cambiar hosts sin tocar múltiples listas hardcodeadas y sin romper el firewall/hardware?",
+      "levels": [
+        { "label": "Muy baja" }, { "label": "Baja" }, { "label": "Media" }, { "label": "Alta" }, { "label": "Muy alta" }
+      ]
+    },
+    {
+      "type": "score",
+      "name": "riesgo_deriva_docs_config",
+      "instructions": "¿Cuál es el riesgo de que la documentación y la configuración diverjan (UUID público, Tailscale solo en dev, diagrama obsoleto, auditoría interna vieja, listas de hosts duplicadas)?",
+      "levels": [
+        { "label": "Muy bajo" }, { "label": "Bajo" }, { "label": "Medio" }, { "label": "Alto" }, { "label": "Muy alto" }
+      ]
+    }
+  ]
+}
