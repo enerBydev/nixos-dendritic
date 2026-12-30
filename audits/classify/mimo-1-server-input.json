@@ -1,0 +1,85 @@
+{
+  "state": "Auditoría profunda (solo lectura) de la configuración NixOS 26.11 del repo público enerBydev/nixos-dendritic, rama docs/audit-mimo-1-server sobre dev@f7b79ac, enfocada en 3 hosts: enerbywork (workstation hardened, COSMIC, firewall default-deny, sops sin secretos), enerbyserver (homelab headless: Prometheus :9090 sin auth + Grafana :3001 + Loki :3100 + Alloy, Samba/NFS en /srv/nas, Harmonia :5000, Forgejo :3000 + forgejo-runner con runtime docker y host, sops con 4 secretos) y enerbyservice (VPS edge público: Dokploy v0.31.13 + Traefik, firewall 22/80/443 TCP + 443 UDP, Docker, regla raw iptables que restringe el puerto 3000 a tailscale0/lo). Evidencia verificada con nix eval sobre la configuración evaluada: (a) enerbyserver NO importa hardening-common: fail2ban=false, security.apparmor.enable=false, security.auditd.enable=false, kernel.kptr_restrict=1 (default nixpkgs), dmesg_restrict/ptrace_scope/unprivileged_bpf_disabled sin definir, MaxAuthTries/LoginGraceTime/ClientAliveInterval por defecto, mientras que enerbywork y enerbyservice SÍ lo importan (fail2ban/apparmor/auditd=true, kptr_restrict=2); (b) en enerbyserver el firewall sólo abre puertos en la interfaz lógica lan0, que no existe en la plantilla de hardware (los servicios LAN serían inalcanzables hasta renombrar la NIC) y Prometheus (0.0.0.0:9090, sin webConfigFile ni auth) y Grafana (0.0.0.0:3001, HTTP sin TLS) quedan expuestos a toda LAN y a tailscale0 (trusted) sin autenticación en Prometheus; Loki escucha 0.0.0.0:3100 con auth_enabled=false pero no se abre en firewall; (c) NFS exporta /srv/nas a 192.168.0.0/16 con rw+all_squash (AUTH_SYS) y Samba usa smb encrypt=desired; (d) forgejo-runner corre con DynamicUser + SupplementaryGroups=[docker] (grupo docker = root equivalente) y runtimes host=true con nix/git, uuid placeholder 00000000-... y token placeholder cifrado; el riesgo está parcialmente documentado en operations.md; (e) en enerbywork el firewall tiene allowedUDPPorts=[5353] por avahi (habilitado por el módulo COSMIC con openFirewall por defecto), lo que contradice la afirmación de docs 'sin puertos abiertos'; (f) en enerbyservice trustedInterfaces declara tailscale0 dos veces (aspecto tailscale + hardening-edge), checkReversePath=loose por Docker, y Docker puede publicar puertos que salta el firewall de NixOS (el guard raw sólo cubre 3000); (g) secretos: .sops.yaml sólo con claves públicas age, 3 hosts con clave propia, defaultSopsFile=secrets/server/example.yaml (archivo 'example' que en realidad contiene los secretos vivos reales cifrados), sops.validateSopsFiles=true, owner/mode correctos (grafana:0400, root:0400), servicios leen vía LoadCredential ($CREDENTIALS_DIRECTORY) y $__file{} de Grafana, sin claves privadas en el repo (gitleaks no está instalado localmente; scripts/ci/check.sh lo invoca en CI); (h) docs públicos e internos son muy precisos y concuerdan con el código salvo los desajustes anteriores; no hay jobs de backup declarados (restic/borgbackup sólo instalados). Opciones y paquetes NixOS 26.11 verificados por eval: services.grafana.provision.datasources.settings existe, declarativePlugins resuelve grafanaPlugins.prometheus=13.2.5 y loki=13.2.5 sobre Grafana 13.3.4, services.alloy.configPath=/etc/alloy con environment.etc.alloy/config.alloy documentado por el módulo, services.harmonia.cache.settings.bind=0.0.0.0:5000 y signKeyPaths, services.forgejo-runner.instances.default.secrets...token_url, services.loki.configuration, btrfs.autoScrub interval=monthly, boot.resumeDevice genera resume= en kernelParams. No se ejecutaron builds, switches ni flake update; MCP nix.* no disponible, se usó nix CLI.",
+  "questions": [
+    {
+      "type": "predicate",
+      "name": "servidor_sin_hardening_es_hallazgo_critico",
+      "instructions": "enerbyserver es el único de los 3 hosts auditados que no importa hardening-common: no tiene fail2ban, AppArmor, auditd ni sysctl endurecidos (kptr_restrict=1 por defecto, dmesg_restrict y ptrace_scope sin definir) y expone SSH (lan0:22), Forgejo, Grafana, Prometheus, NAS y la caché. ¿Se trata de un hallazgo de severidad alta/crítica que debe priorizarse en remediación?",
+      "criteria": {
+        "true": "El host con más servicios y datos (NAS, CI, métricas, secretos) carece de las defensas que sí tienen los otros hosts; fail2ban ausente con SSH expuesto y AppArmor ausente con Docker/Forgejo elevan materialmente el riesgo, así que debe tratarse como hallazgo alto con remediación prioritaria (importar hardening-common).",
+        "false": "Al estar sólo en LAN/Tailscale con firewall por interfaz y sin exposición a internet, la ausencia de hardening-common es un hallazgo medio/bajo aceptable que puede quedar como recomendación de mejora sin urgencia."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "prioridad_remediacion",
+      "instructions": "Con los hallazgos detectados (servidor sin hardening, Prometheus/Grafana sin TLS ni auth en LAN, NFS 192.168.0.0/16 all_squash rw, runner con grupo docker, interfaz lan0 inexistente, guard raw de Dokploy no autoreparable, Docker que salta el firewall en el edge, avahi 5353 en enerbywork), ¿cuál es la remediación prioritaria inmediata?",
+      "choices": [
+        { "value": "hardening_server_mas_lan0", "description": "Importar hardening-common en enerbyserver (fail2ban, AppArmor, auditd, sysctl, MaxAuthTries) y renombrar/confirmar la NIC real para que las reglas lan0 surtan efecto: son cambios de una línea con mayor reducción de riesgo y además desbloquean la funcionalidad de los servicios." },
+        { "value": "aislar_prometheus_grafana", "description": "Restringir Prometheus/Grafana a loopback o añadir auth/TLS (bind 127.0.0.1 y acceso por SSH tunnel o Tailscale con reverse proxy HTTPS) antes que nada, por ser datos y panel de administración sin autenticación en Prometheus." },
+        { "value": "dokploy_docker_firewall", "description": "Blindar primero enerbyservice (reglas DOCKER-USER/nftables para todo lo que publique Docker y autoregeneración del guard del puerto 3000), porque es el único host expuesto a internet." },
+        { "value": "nfs_samba_ci_runner", "description": "Endurecer primero el NAS y CI: subred NFS específica en lugar de 192.168.0.0/16, smb encrypt=required y retirar el runtime host/grupo docker del runner." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "prometheus_sin_auth_es_riesgo_aceptable",
+      "instructions": "Prometheus escucha en 0.0.0.0:9090 sin webConfigFile/autenticación y el firewall lo abre en lan0; tailscale0 es interfaz confiable, así que cualquier dispositivo de la LAN y de la tailnet puede leer métricas del host y consultar su API de lectura. ¿Es un riesgo aceptable en este homelab o debe corregirse?",
+      "criteria": {
+        "true": "En una LAN doméstica/VPN de confianza con un único usuario, exponer Prometheus sin auth es un riesgo residual aceptable documentado, y basta con anotarlo como recomendación (o moverlo a 127.0.0.1) sin tratarlo como hallazgo a corregir.",
+        "false": "Métricas de host, rutas de red, versiones y API de Prometheus sin autenticación permiten reconocimiento y lectura de datos sensibles por cualquier equipo de la LAN/iot o de la tailnet, y al ser un cambio de una línea (bind 127.0.0.1 o basic_auth) debe corregirse."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "nfs_all_squash_16",
+      "instructions": "NFS exporta /srv/nas a 192.168.0.0/16 con rw, sync, all_squash, anonuid=1000, anongid=100 (AUTH_SYS sin autenticación real). ¿Qué mitigación recomendar?",
+      "choices": [
+        { "value": "subred_estrecha_hosts", "description": "Acotar a la subred real del homelab (p. ej. 192.168.1.0/24) o mejor a hosts concretos, manteniendo all_squash sólo donde haga falta; es el cambio más eficaz y simple." },
+        { "value": "nfs4_kerberos", "description": "Migrar a NFSv4 con sec=krb5p (Kerberos + cifrado + integridad), que exige AD/KDC y más operación: máxima seguridad pero sobredimensionado para un NAS doméstico con un usuario." },
+        { "value": "solo_samba_sin_nfs", "description": "Retirar NFS y quedarse sólo con Samba (usuario y contraseña reales), eliminando el vector AUTH_SYS; pierde compatibilidad con clientes Linux/Mac que esperan NFS." },
+        { "value": "samba_nfs_solo_tailscale", "description": "Mantener NFS pero sólo accesible vía Tailscale (subred tailnet /32 por host) para que nadie de la LAN física lo vea; añade dependencia de la VPN para el almacenamiento." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "runner_docker_es_riesgo_alto",
+      "instructions": "forgejo-runner usa DynamicUser con SupplementaryGroups=[docker] (grupo docker = root equivalente vía daemon) y además runtime host con nix/git, con registro deshabilitado en Forgejo y token placeholder. El riesgo está descrito en docs/public/operations.md. ¿Es esto un hallazgo de severidad alta?",
+      "criteria": {
+        "true": "Un job de CI con el daemon Docker accede a root en el host y a /run/secrets si se declaran secretos de servicio en el runner; aunque el registro esté deshabilitado, basta un repo con Actions malicioso o un token filtrado, así que debe tratarse como hallazgo alto (deshabilitar host runtime, usar runner aislado o rootless).",
+        "false": "Con registro deshabilitado, repos locales de confianza y el riesgo ya documentado en operations.md, el nivel medio/bajo es suficiente: recomendar separar el runner en contenedor/VM sin elevar el hallazgo."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "guard_3000_dokploy",
+      "instructions": "En enerbyservice el puerto 3000 (panel Dokploy publicado con mode=host) se restringe con una regla oneshot en la tabla raw de iptables/ip6tables (sólo tailscale0/lo), sin autoregeneración si se limpian las reglas y sin cobertura para el resto de puertos que Docker publique. ¿Qué alternativa recomendar?",
+      "choices": [
+        { "value": "docker_user_nftables", "description": "Añadir reglas persistentes en la cadena DOCKER-USER (o nftables) que sólo permitan 80/443 y el tráfico de Tailscale, de modo que todo lo que publique Docker quede filtrado aunque el guard no corra; mantener el guard como defensa adicional." },
+        { "value": "guard_timer_path", "description": "Mantener la regla raw pero hacerla resistente: verificar/reinsertar con un timer systemd o un path unit, y añadir verificación en CI/runbook; solución mínima y sin tocar Docker." },
+        { "value": "publicar_solo_tailscale", "description": "Dejar de publicar con mode=host: exponer el panel únicamente sobre la IP de Tailscale (o túnel SSH) y no publicar 3000 en absoluto, eliminando la necesidad de filtrar." },
+        { "value": "nftables_nixos", "description": "Activar networking.nftables con reglas propias para el edge y desactivar el uso de iptables del guard, unificando el firewall de NixOS en nftables." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "docs_concuerdan_con_codigo",
+      "instructions": "La auditoría comparó docs/public/{hosts,secrets,operations,storage-hibernation}.md y docs/internal/runbooks/* con el código: la matriz de puertos, aspectos por host, secretos, versiones y pendientes coinciden con lo evaluado, salvo desajustes menores (enerbywork declara UDP 5353 por avahi pese a decir 'sin puertos abiertos'; docs/public/secrets.md y hosts.md nombran secrets/work y secrets/service que no existen en el repo; el archivo vivosecrets/server/example.yaml se llama 'example'). ¿Se puede considerar la documentación consistente con el código?",
+      "criteria": {
+        "true": "Los desajustes son menores y de alcance acotado (un puerto UDP por defecto de COSMIC, carpetas de secretos futuras y un nombre de archivo), la información crítica (puertos, aspectos, secretos, comandos) coincide con la evaluación, así que la consistencia global es buena y los hallazgos de docs son de severidad baja.",
+        "false": "Cualquier divergencia entre docs y código en seguridad invalida la confianza en la documentación operativa: hay que tratar la consistencia docs-código como hallazgo medio a corregir antes de fiarse de los runbooks."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "gestion_secrets_vivos",
+      "instructions": "Los secretos vivos reales (Grafana admin/secret_key, clave de firma Harmonia, token placeholder del runner) están en secrets/server/example.yaml, que es el defaultSopsFile declarado, mientras que las reglas .sops.yaml y los docs hablan de secrets/<host>/*.yaml y el runbook interno explica que se borraron los dummies. ¿Cómo debe quedar el manejo de este archivo?",
+      "choices": [
+        { "value": "renombrar_a_server_yaml", "description": "Renombrar a secrets/server/server.yaml (o grafana.yaml) y actualizar defaultSopsFile/docs: elimina la ambigüedad de que un archivo llamado 'example' contiene secretos vivos, sin exponer nada." },
+        { "value": "mantener_y_documentar", "description": "Mantener el nombre 'example.yaml' y reforzar la nota en docs/secrets.md de que es el archivo canónico vivo; evita romper rutas y refs documentadas, a costa de la confusión permanente." },
+        { "value": "separar_por_servicio", "description": "Separar en grafana.yaml, harmonia.yaml y forgejo.yaml con dueños/rotación independientes: mejor higiene y rotación selectiva, más archivos y reglas que mantener." },
+        { "value": "externalizar_fuera_repo", "description": "Sacar los secretos vivos del repo (sops con archivo fuera del árbol o age manual) manteniendo sólo placeholders cifrados en git: máxima separación, pero pierde la ventaja de sops-nix declarativo y el flujo documentado." }
+      ]
+    }
+  ]
+}
