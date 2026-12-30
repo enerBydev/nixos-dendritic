@@ -1,0 +1,62 @@
+{
+  "state": "Auditoría de solo lectura del repo NixOS 26.11 Dendritic nixos-dendritic (commit f7b79ac, rama docs/audit-ds-tr-2-hosts). Evidencia eval de los 5 hosts y revisión de módulos/docs. Hallazgos debatidos: (a) templates Btrfs con options lib.mkDefault que pierden subvol=@/@nix y compress/noatime al ser sobreescritos por x-initrd.mount de NixOS (confirmado en eval de pc/dev/work/server); (b) README.md:23, docs/public/storage-hibernation.md:14,42,45 y docs/public/validation.md:15 publican el UUID real del mapper LUKS de la VM enerbydev, en contradicción con AGENTS regla 8 sobre no publicar UUIDs reales; (c) docs públicas dicen enerbywork sin puertos abiertos pero COSMIC/Avahi abre UDP/5353; (d) user-enerby sin contraseña inicial y sin paso de bootstrap documentado; (e) enerbyserver depende de interfaz lógica lan0 inexistente con DHCP; (f) enerbyservice abre SSH 22 público pese a requisito SSH por llave/VPN y duplica trustedInterfaces; (g) hardening-common ausente en enerbyserver pese a Docker host runner/NAS; (h) secretos sops con owner root 0400 para Harmonia y forgejo-runner son correctos porque systemd LoadCredential los entrega al servicio (verificado en eval/config); (i) CLI/IA/zsh/git en los 5 hosts, gui-apps solo 3 desktops, gh/worktrunk solo enerbydev, ssh-welcome presente en los 5; (j) enerbywork incluye Sublime/Obsidian/LibreOffice/Thunderbird/KeePassXC aunque perfil lo llama ligero; (k) enerbypc sin drivers GPU específicos (solo modesetting/fbdev) para GeForceNOW/Steam; (l) enerbyserver sin TLS interno para Forgejo/Grafana y NFS a 192.168.0.0/16; (m) docs internal de auditorías anteriores están desactualizadas respecto al código actual (hallazgos ya corregidos).",
+  "questions": [
+    {
+      "type": "choice",
+      "name": "prioridad_correccion_templates",
+      "instructions": "¿Cuál es la mejor corrección para el bug de fileSystems en los templates Btrfs?",
+      "choices": [
+        { "value": "quitar_mkdefault_options", "description": "Definir options sin lib.mkDefault (prioridad normal) para que se fusionen con x-initrd.mount de NixOS y conserven subvol=@/subvol=@nix/compress=zstd/noatime." },
+        { "value": "usar_mkbefore", "description": "Usar lib.mkBefore o lib.mkAfter sobre la lista de options para forzar la inclusión junto a x-initrd.mount." },
+        { "value": "mover_a_modulo_btrfs", "description": "Centralizar opciones Btrfs comunes en un aspecto NixOS que las aplique a /, /home, /nix." },
+        { "value": "solo_documentar", "description": "Dejar los templates como están y documentar que el hardware real debe reemplazarlos siempre." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "fuga_uuid_publico",
+      "instructions": "Ante la publicación del UUID real de LUKS de enerbydev en README.md y docs/public, ¿qué acción recomienda?",
+      "choices": [
+        { "value": "sanitizar_docs_publicas", "description": "Reemplazar el UUID y tamaños/detalles locales en README.md y docs/public por placeholders (<luks-uuid>), conservar el valor real solo en docs/internal/hardware local." },
+        { "value": "sanitizar_y_rotar", "description": "Sanitizar docs públicas y además evaluar rotar/renombrar el mapper LUKS o considerar el UUID como expuesto." },
+        { "value": "mover_a_internal", "description": "Mover toda la sección de hibernación con datos reales a docs/internal y dejar solo guía genérica en público." },
+        { "value": "mantener", "description": "Mantener el UUID público porque no es clave secreta y los templates ya son placeholders." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "gh_worktrunk_alcance",
+      "instructions": "gh y worktrunk solo están en enerbydev (dev-cli); git, Claude Code, opencode y CLI/IA están en los 5 hosts. ¿Debe ampliarse gh/worktrunk a algún otro host?",
+      "choices": [
+        { "value": "mantener_solo_dev", "description": "Mantener gh/worktrunk solo en enerbydev; work/server/service no son perfiles de desarrollo y docs lo documentan." },
+        { "value": "gh_en_work", "description": "Instalar al menos gh en enerbywork (productividad IT/cliente) manteniendo worktrunk solo en dev." },
+        { "value": "gh_worktrunk_en_work", "description": "Instalar gh y worktrunk también en enerbywork." },
+        { "value": "gh_worktrunk_en_todos", "description": "Instalar gh y worktrunk en los 5 hosts aunque server/service sean headless." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "loadcredential_sops_ok",
+      "instructions": "Los secretos server/harmonia-cache-key y server/forgejo-runner-token con owner root y mode 0400 son correctos aunque Harmonia y forgejo-runner usen DynamicUser=true, porque systemd LoadCredential los lee como root y los expone al servicio vía $CREDENTIALS_DIRECTORY/%d.",
+      "criteria": { "true": "El eval confirma LoadCredential para ambos servicios y las rutas de credenciales coinciden con la configuración; no hay error de permisos.", "false": "Los servicios no podrían leerlos y hay que cambiar owner/group." }
+    },
+    {
+      "type": "predicate",
+      "name": "work_ligero_vs_gui",
+      "instructions": "Incluir Sublime Text 4, Obsidian, LibreOffice, Thunderbird y KeePassXC en enerbywork es una tensión aceptable con el perfil 'ligero', porque la decisión classify de GUI solo en desktops metió a work entre los 3 COSMIC y son apps de productividad.",
+      "criteria": { "true": "La decisión está documentada y justificada; el cierre extra es aceptable para una workstation de trabajo con COSMIC.", "false": "Contradice el perfil ligero y debería quitarse algún GUI pesado de work." }
+    },
+    {
+      "type": "score",
+      "name": "cobertura_perfiles",
+      "instructions": "Puntúa de 0 (nula) a 4 (completa) la cobertura global de los 5 perfiles frente a los requisitos (usuario, SSH, firewall, GUI solo desktops, CLI/IA en 5, bienvenida SSH, COSMIC/headless, Tailscale, git/gh/worktrunk/Claude Code, Btrfs/swap/hibernación).",
+      "criteria": { "0": "Nula", "1": "Baja", "2": "Media", "3": "Alta", "4": "Completa" }
+    },
+    {
+      "type": "score",
+      "name": "coherencia_docs_codigo",
+      "instructions": "Puntúa de 0 (nula) a 4 (completa) la coherencia entre documentación pública/interna y el código/configuración evaluada actual.",
+      "criteria": { "0": "Nula", "1": "Baja", "2": "Media", "3": "Alta", "4": "Completa" }
+    }
+  ]
+}

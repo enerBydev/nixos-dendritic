@@ -1,0 +1,61 @@
+{
+  "state": "Auditoría de solo lectura del repo NixOS 26.11 Dendritic nixos-dendritic (commit f7b79ac, rama docs/audit-ds-tr-2-hosts). Foco: hosts enerbypc (personal/gaming), enerbydev (I+D), enerbywork (producción/hardening/secretos), enerbyserver (homelab headless), enerbyservice (VPS edge headless), aspectos, Home Manager, perfiles, SSH/Tailscale/firewall, Btrfs/swap/hibernación y docs. Evidencia eval: los 5 hosts evalúan drvPath y nix flake check --no-build pasa. Hechos verificados: (1) los 4 templates Btrfs usan options = lib.mkDefault [ subvol=@ ... ] y NixOS añade x-initrd.mount con prioridad normal, por lo que el eval resultante pierde subvol=@ en / y subvol=@nix en /nix y solo deja x-initrd.mount (afecta pc/dev/work/server). (2) COSMIC habilita avahi con openFirewall=true por defecto, así que enerbywork (y pc/dev) tienen UDP/5353 abierto pese a que docs dicen firewall cerrado/sin puertos abiertos. (3) enerbyserver define networking.firewall.interfaces.lan0 y DHCP sin crear lan0; los servicios LAN quedan inaccesibles salvo Tailscale hasta ajustar NIC real. (4) enerbyservice abre TCP 22/80/443 a internet (SSH público con fail2ban y solo llave) aunque el requisito habla de SSH por llave/VPN; además trustedInterfaces duplica tailscale0. (5) user-enerby no define hashedPassword/initialPassword y docs no documentan bootstrap de contraseña; en host nuevo SSH por llave funciona pero sudo (wheelNeedsPassword=true) y login COSMIC pueden quedar bloqueados hasta passwd desde consola/root. (6) docs públicas README, storage-hibernation.md y validation.md filtran el UUID real del mapper LUKS de la VM enerbydev (regla AGENTS 8 prohíbe UUIDs reales en repo público). (7) Plantillas de hardware no definen boot.initrd.luks.devices y power-hibernation solo valida resumeDevice != ''; nixos-generate-config no emite boot.resumeDevice, por lo que copiar su salida sin fusionar rompe la aserción. (8) enerbyserver no importa hardening-common (sin fail2ban/AppArmor/auditd/sysctl) y exporta NFS a 192.168.0.0/16; Forgejo usa HTTP interno. (9) sops con LoadCredential para Harmonia y forgejo-runner es correcto (secretos root 0400 consumidos vía /run/credentials). (10) gui-apps (Sublime/Obsidian) solo en 3 COSMIC; CLI/IA/zsh/git en 5; gh/worktrunk solo enerbydev; bienvenida ssh-welcome evaluada en 5.",
+  "questions": [
+    {
+      "type": "choice",
+      "name": "firewall_work_mdns",
+      "instructions": "En enerbywork (perfil producción/hardening, docs dicen firewall cerrado y sin puertos abiertos), COSMIC activa Avahi y deja UDP/5353 abierto por defecto. ¿Qué acción debe priorizarse?",
+      "choices": [
+        { "value": "cerrar_mdns_work", "description": "Fijar services.avahi.openFirewall = false (o deshabilitar avahi si no se usa) en enerbywork y actualizar docs; opcionalmente evaluar lo mismo en pc/dev." },
+        { "value": "solo_documentar_mdns", "description": "Mantener UDP/5353 abierto y corregir solo la documentación para declarar la excepción mDNS." },
+        { "value": "deshabilitar_avahi_global", "description": "Deshabilitar Avahi en todos los hosts COSMIC aunque se pierda descubrimiento de red local." },
+        { "value": "no_cambiar", "description": "Dejar configuración y docs como están." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "service_ssh_publico",
+      "instructions": "enerbyservice (VPS edge) abre TCP 22 al público además de 80/443, con SSH solo llave y fail2ban. El requisito pide firewall estricto solo 80/443 + SSH por llave/VPN. ¿Qué estrategia es preferible?",
+      "choices": [
+        { "value": "cerrar_22_a_tailscale", "description": "Quitar 22 de allowedTCPPorts y dejar SSH solo por tailscale0 (trusted) o túnel/VPN; mantener 80/443 públicos para Traefik." },
+        { "value": "mantener_22_publico_documentado", "description": "Mantener 22 público con solo llave, AllowUsers=enerby, fail2ban y documentar que 'SSH por llave/VPN' incluye llave pública en 22." },
+        { "value": "22_publico_puerto_alterno", "description": "Mantener SSH público pero en puerto no estándar y con fail2ban/restricciones." },
+        { "value": "ssh_solo_bastion", "description": "Cerrar 22 en el VPS y exigir bastión/jump host separado." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "server_lan0",
+      "instructions": "enerbyserver usa interfaces.lan0 en el firewall y useDHCP=true, pero no define ninguna interfaz lan0; en una NIC real (enp*/eth0) los servicios solo serían accesibles por Tailscale. ¿Cómo resolverlo de forma mantenible y compatible con repo público?",
+      "choices": [
+        { "value": "opcion_lan_interface", "description": "Añadir opción Dendritic dendritic.lanInterface (o en hardware local) usada por host y aspectos, con documentación y valor placeholder claro para reemplazar al provisionar." },
+        { "value": "firewall_interfaces_en_hardware", "description": "Mover las reglas de firewall de LAN a modules/_hardware/<host>.nix o a un módulo local no versionado que defina la NIC real." },
+        { "value": "usar_tailscale_only", "description": "Asumir que todos los servicios del homelab se acceden solo por Tailscale y eliminar la lógica lan0." },
+        { "value": "dejar_documentado", "description": "Mantener lan0 tal cual y confiar solo en la nota del runbook para renombrar la NIC manualmente." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "hardening_server",
+      "instructions": "enerbyserver es headless homelab con SSH, NAS, monitoreo y runner Docker/host, pero no importa hardening-common (fail2ban/AppArmor/auditd/sysctl). ¿Qué nivel considerar adecuado?",
+      "choices": [
+        { "value": "importar_hardening_common", "description": "Importar hardening-common en enerbyserver (fail2ban, AppArmor profiles, auditd, sysctl) manteniendo firewall LAN/Tailscale y SSH por llave." },
+        { "value": "hardening_minimo_server", "description": "Añadir solo fail2ban y sysctl básicos, sin AppArmor/auditd por simplicidad operativa." },
+        { "value": "mantener_sin_hardening", "description": "Mantener el servidor sin hardening-common; el aislamiento por LAN/Tailscale y SSH por llave es suficiente para homelab." },
+        { "value": "hardening_completo_extra", "description": "Además de hardening-common, aislar el runner host en máquina/VM o usuario dedicado y restringir Docker." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "mdns_contradice_firewall_cerrado",
+      "instructions": "Tener UDP/5353 abierto en enerbywork contradice la afirmación 'firewall default-deny sin puertos abiertos' y es un hallazgo que debe corregirse en código, no solo en docs.",
+      "criteria": { "true": "El perfil de producción/hardening exige coherencia entre código y documentación; una excepción mDNS no documentada amplía exposición y confunde la auditoría.", "false": "Es un detalle menor que basta documentar sin tocar el firewall." }
+    },
+    {
+      "type": "predicate",
+      "name": "password_bootstrap_es_bloqueante",
+      "instructions": "La ausencia de hashedPassword/initialPassword en user-enerby, junto con sudo con wheelNeedsPassword=true y login gráfico COSMIC, es un riesgo/bloqueo real de aprovisionamiento para hosts nuevos si no se documenta un paso de passwd/root o una contraseña gestionada.",
+      "criteria": { "true": "Un host nuevo con solo clave SSH no podrá usar sudo ni entrar en COSMIC hasta fijar contraseña desde consola/root; el runbook de provisión no lo cubre.", "false": "No es bloqueante porque el usuario siempre puede usar SSH por llave y fijar la contraseña sin problema." }
+    }
+  ]
+}
