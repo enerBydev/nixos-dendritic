@@ -1,0 +1,73 @@
+# Evidencia local (solo lectura) — 2026-12-30T22:10:15Z
+# Alcance de historial: rama base f7b79ac (10 commits)
+
+## Huella clave publica embebida en modules/options.nix:19
+256 SHA256:jft/yGQThTE1AUYmKXmriZe+eme3rKO7zuW89UgS6QI no comment (ED25519)
+
+## Huella ~/.ssh/id_ed25519.pub
+256 SHA256:jft/yGQThTE1AUYmKXmriZe+eme3rKO7zuW89UgS6QI enerby@nixos-dendritic (ED25519)
+
+## ¿La privada tiene passphrase? (ssh-keygen -y -P '')
+SIN PASSPHRASE
+
+## Permisos claves SSH
+600 enerby:users /home/enerby/.ssh/id_ed25519
+644 enerby:users /home/enerby/.ssh/id_ed25519.pub
+644 enerby:users /home/enerby/.ssh/authorized_keys
+
+## ~/.ssh/authorized_keys huellas
+256 SHA256:jft/yGQThTE1AUYmKXmriZe+eme3rKO7zuW89UgS6QI enerby@nixos-dendritic (ED25519)
+
+## /home/enerby/nixos-secrets (solo metadatos)
+total    
+drwx------ enerby users 196 .
+drwx------ enerby users 462 ..
+-rw------- enerby users 189 enerbyserver.age
+-rw-r--r-- enerby users 66 enerbyserver-cache-1.pub
+-rw------- enerby users 110 enerbyserver-cache-1.secret
+-rw------- enerby users 189 enerbyservice.age
+-rw------- enerby users 189 enerbywork.age
+
+## /var/lib/sops-nix
+ls: no se puede acceder a '/var/lib/sops-nix': No existe el fichero o el directorio
+
+## UUID LUKS real en superficies publicas (repo principal)
+README.md:23:**Almacenamiento/hibernación**: aspectos `filesystem-btrfs` (`services.btrfs.autoScrub` mensual) y `power-hibernation` (exige `boot.resumeDevice`); las plantillas de `enerbypc`, `enerbydev`, `enerbywork` y `enerbyserver` usan Btrfs + swap LUKS + `boot.resumeDevice`, y la VM real `enerbydev` tiene `boot.resumeDevice = "/dev/mapper/luks-24b26d54-32b3-4c03-9cab-6333057d2ba1"`. Ver [docs/public/storage-hibernation.md](docs/public/storage-hibernation.md).
+## UUID en docs/public
+./storage-hibernation.md:14:- La VM real de `enerbydev` mantiene su hardware local con `git update-index --skip-worktree modules/_hardware/enerbydev.nix`; su `boot.resumeDevice` es `/dev/mapper/luks-24b26d54-32b3-4c03-9cab-6333057d2ba1` (misma swap que `/etc/fstab`, 8.4 GiB frente a 3.8 GiB de RAM).
+./storage-hibernation.md:42:  { device = "/dev/mapper/luks-24b26d54-32b3-4c03-9cab-6333057d2ba1"; }
+./storage-hibernation.md:45:boot.resumeDevice = "/dev/mapper/luks-24b26d54-32b3-4c03-9cab-6333057d2ba1";
+./validation.md:15:| Btrfs + swap + hibernación | `enerbydev` real: `boot.resumeDevice = /dev/mapper/luks-24b26d54-32b3-4c03-9cab-6333057d2ba1`, kernelParam `resume=...`, swap LUKS 8.4 GiB, `btrfs-scrub@` activo; plantillas Btrfs+swap+resume en pc/dev/work/server; `enerbyservice` ext4 sin hibernación |
+
+## Autores de commits en f7b79ac (repo)
+     10 Rene Mendoza <admin@enerby.dev>
+## Autores submódulos
+public: Rene Mendoza <admin@enerby.dev>
+internal: Rene Mendoza <admin@enerby.dev>
+
+## Firma de los 10 commits de la base (G? N = sin firma)
+f7b79ac N docs(validation): actualiza evidencia de nuevas características
+7dd4393 N fix(hardware): actualiza plantilla pública de enerbydev para Btrfs e hibernación
+025f422 N feat: añade GeForceNOW, worktrunk y Btrfs con hibernación
+977c752 N fix: aplica hallazgos de auditoría Dendritic, secretos, hardening y CI/CD
+a7fb176 N docs(validation): actualiza evidencia final
+bd7352f N chore(secrets): simplifica secretos y actualiza documentación y evidencia
+f9af2d8 N ci: evalúa los cinco hosts en una sola evaluación Nix
+914b0d0 N chore(dev): excluye plantillas de hardware del formateador
+c85b1c7 N chore(docs): añade submódulos público e interno de documentación
+cc702f5 N feat: configuración NixOS Dendritic multi-host con cinco perfiles
+commit.gpgsign=false
+
+## gitleaks 8.30.1 (binario en store, sin instalar)
+main git/dir + submódulos: no leaks (ver gitleaks-*.json = [])
+
+## Archivos de secretos que existieron en f7b79ac
+modules/aspects/secrets-sops.nix
+modules/aspects/server-secrets.nix
+modules/aspects/service-secrets.nix
+modules/aspects/work-secrets.nix
+secrets/server/example.yaml
+secrets/service/example.yaml
+secrets/work/example.yaml
+
+## Escaneo historico de marcadores (AGE-SECRET-KEY/PRIVATE KEY/ghp_/github_pat_/AKIA): 0 coincidencias

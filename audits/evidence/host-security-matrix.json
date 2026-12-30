@@ -1,0 +1,53 @@
+{
+  "meta": {
+    "commit": "f7b79aca2b0f0b433121d8dc69131948325ef800",
+    "method": "nix eval --json .#nixosConfigurations.<host>.config --apply '<selector>' (solo lectura); valores exactos devueltos por Nix",
+    "date_utc": "2026-12-30"
+  },
+  "hosts": {
+    "enerbypc": {
+      "sshPorts": [22], "sshPass": false, "sshRoot": "no", "sshUsers": ["enerby"],
+      "fwTCP": [22], "fwUDP": [5353], "trusted": ["lo"],
+      "lanTCP": [], "lanUDP": [],
+      "fail2ban": false, "apparmor": false, "auditd": false,
+      "docker": false, "rp": "loose"
+    },
+    "enerbydev": {
+      "sshPorts": [22], "sshPass": false, "sshRoot": "no", "sshUsers": ["enerby"],
+      "fwTCP": [22], "fwUDP": [5353], "trusted": ["tailscale0", "lo"],
+      "fail2ban": false, "apparmor": false, "auditd": false,
+      "docker": true, "libvirt": true, "rp": "loose"
+    },
+    "enerbywork": {
+      "sshPorts": [22], "sshPass": false, "sshRoot": "no",
+      "fwTCP": [], "fwUDP": [5353], "trusted": ["tailscale0", "lo"],
+      "fail2ban": true, "apparmor": true, "auditd": true,
+      "docker": false, "rp": "loose",
+      "fail2ban_jails": ["DEFAULT", "sshd (puerto 22, maxretry 3, bantime 10m)"]
+    },
+    "enerbyserver": {
+      "sshPorts": [22], "sshPass": false, "sshRoot": "no", "sshUsers": ["enerby"],
+      "fwTCP": [], "fwUDP": [], "trusted": ["tailscale0", "lo"],
+      "lanTCP": [22, 111, 139, 445, 2049, 3000, 3001, 5000, 9090, 20048, 32765, 32769],
+      "lanUDP": [111, 137, 138, 2049, 20048, 32765, 32769],
+      "fail2ban": false, "apparmor": false, "auditd": false,
+      "docker": true, "rp": "loose",
+      "listeners_0_0_0_0": ["prometheus:9090 (sin auth)", "grafana:3001", "loki:3100 (auth_enabled=false)", "harmonia:5000", "forgejo:3000"]
+    },
+    "enerbyservice": {
+      "sshPorts": [22], "sshPass": false, "sshRoot": "no", "sshUsers": ["enerby"],
+      "fwTCP": [22, 80, 443], "fwUDP": [443],
+      "trusted": ["tailscale0", "tailscale0", "lo"],
+      "fail2ban": true, "apparmor": true, "auditd": true,
+      "docker": true, "rp": "loose",
+      "dokploy_bootstrap": true, "dokploy_firewall_guard": true,
+      "sops_age_keyFile": "/var/lib/sops-nix/key.txt"
+    }
+  },
+  "notas": [
+    "trustedInterfaces acepta incondicionalmente todo el trafico de tailscale0 (nixpkgs firewall.nix:164-173).",
+    "networking.firewall.checkReversePath por defecto es 'loose' en nixpkgs 26.11 (firewall.nix:201-224).",
+    "La interfaz lan0 no se define en ningun modulo; las reglas interfaces.lan0.* solo aplican si existe una NIC con ese nombre.",
+    "El 5353 UDP lo abre Avahi (services.avahi.enable=true) via printing/desktop; aparece incluso en enerbywork."
+  ]
+}

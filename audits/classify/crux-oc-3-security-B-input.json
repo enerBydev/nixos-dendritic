@@ -1,0 +1,45 @@
+{
+  "state": "Auditoria de red, firewall y servicios de los 5 hosts NixOS. Valores EFECTIVOS obtenidos con nix eval de la configuracion (commit f7b79ac): enerbypc y enerbydev: fail2ban=false, apparmor=false, auditd=false; firewall TCP [22] + UDP [5353], trusted [lo] (pc) y [tailscale0,lo] (dev); dev tiene Docker+libvirt y checkReversePath loose. enerbywork: fail2ban/apparmor/auditd=true, TCP global [] (solo UDP 5353 por avahi/printing), trusted [tailscale0,lo]. enerbyserver: fail2ban/apparmor/auditd=FALSE, Docker=true, TCP/UDP globales [] pero interfaces.lan0 con TCP [22,111,139,445,2049,3000,3001,5000,9090,20048,32765,32769] y UDP [111,137,138,2049,20048,32765,32769], trusted [tailscale0,lo], checkReversePath loose. enerbyservice: fail2ban/apparmor/auditd=true, Docker=true, TCP [22,80,443], UDP [443], trusted [tailscale0, tailscale0, lo] (duplicado), guard raw para el puerto 3000 de Dokploy. Hechos clave: (a) hardening-common.nix (fail2ban sshd jail, AppArmor+perfiles, auditd, ~20 sysctl) solo lo importan hardening-workstation y hardening-edge; pc, dev y server NO lo importan. (b) La interfaz 'lan0' NO esta definida en ningun modulo Nix (no hay networking.interfaces.lan0 ni bridge); el propio comentario de enerbyserver.nix:27 dice ajustar al nombre real de la NIC. Las reglas networking.firewall.interfaces.lan0.* solo aplican a trafico con iifname lan0; en la NIC real (p.ej. ens18) no coinciden, y como allowedTCPPorts global esta vacio, el trafico LAN queda DENEGADO (fail-closed) hasta crear/renombrar lan0; en ese momento se abririan de golpe todos esos puertos. (c) Servicios en server escuchan 0.0.0.0: Prometheus :9090 sin auth, Loki :3100 con auth_enabled=false (y 3100 ni siquiera esta en la lista lan0), Grafana :3001 con admin_password por archivo, Harmonia :5000, Forgejo :3000 (registro deshabilitado), Samba y NFS. (d) NFS exporta /srv/nas a 192.168.0.0/16 con rw, all_squash, anonuid=1000/anongid=100; Samba map to guest=Never, smb encrypt=desired. (e) tailscale.nix pone trustedInterfaces=[tailscale0] en todos los hosts con Tailscale: el firewall acepta incondicionalmente todo lo que llega por tailscale0, de modo que las ACL de Tailscale (fuera del repo, consola del proveedor) son la unica frontera para esos puertos. (f) Docker en server y service inserta sus propias reglas iptables y los puertos publicados por contenedores pueden saltarse el firewall de NixOS; en edge solo el 3000 tiene guard raw; el runner de Forgejo tiene runtimes docker y host y acceso al daemon Docker. (g) checkReversePath es 'loose' por defecto en nixpkgs 26.11 y lo fijan explicito dev-infra, server-ci y edge-dokploy; hardening-common fija sysctl rp_filter=1 (strict), generando inconsistencia de defensa en profundidad. (h) UDP 5353 (mDNS/Avahi) aparece abierto incluso en enerbywork, cuyo documento afirma firewall completamente cerrado; Avahi lo habilita printing/desktop.",
+  "questions": [
+    {
+      "type": "choice",
+      "name": "criticidad_servidor_sin_hardening",
+      "instructions": "enerbyserver ejecuta Prometheus, Grafana, Loki, Forgejo+runner, Samba, NFS, Harmonia y Docker, pero no importa hardening-common: carece de fail2ban, AppArmor, auditd y el conjunto de sysctl endurecidos que si tienen work/service. ¿Que criticidad tiene esta brecha de cobertura?",
+      "choices": [
+        { "value": "alta", "description": "Alta: el host con mas servicios y Docker es de los menos endurecidos; deberia importar hardening-common (o un perfil server) antes de exponerlo en LAN/Tailscale." },
+        { "value": "media", "description": "Media: al no tener puertos abiertos a internet y estar detras de Tailscale/LAN, la exposicion externa es limitada, pero la defensa en profundidad falta." },
+        { "value": "baja", "description": "Baja: el firewall default-deny y Tailscale bastan; AppArmor/auditd/fail2ban no son necesarios en un servidor interno." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "riesgo_interfaz_lan0_inexistente",
+      "instructions": "Todas las reglas de puertos LAN del servidor usan la interfaz 'lan0', que no existe en la configuracion. Hoy el trafico LAN falla cerrado (los servicios escuchan 0.0.0.0 pero el firewall global no permite esos puertos en la NIC real); sin embargo, la documentacion presenta la LAN como via de acceso y el dia que se cree/renombre la interfaz a lan0 se abririan automaticamente NFS/Samba/Forgejo/Grafana/Prometheus/Harmonia/SSH a la LAN. ¿Como describes el riesgo actual y evolutivo?",
+      "choices": [
+        { "value": "medio_fragil_failclosed", "description": "Riesgo medio: hoy esta fail-closed por accidente/diseno, pero la configuracion es fragil y puede exponer de golpe servicios sin auth al activar lan0; conviene declarar la interfaz o usar un nombre real y revisar el conjunto minimo." },
+        { "value": "alto_abierto", "description": "Alto: los servicios ya son accesibles en la LAN porque NixOS aplica las reglas de interfaz aunque la interfaz no exista." },
+        { "value": "bajo", "description": "Bajo: las reglas de interfaz inexistente se ignoran y Tailscale ya da acceso; no hay problema." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "severidad_nfs_16_squash",
+      "instructions": "El export NFS de /srv/nas es rw para toda 192.168.0.0/16 (unos 65k direcciones) con all_squash y anonuid=1000 (el usuario enerby), sin Kerberos ni lista de hosts minima; cualquier maquina de esa LAN que monte el recurso opera como el usuario principal con acceso rw a la NAS. En un homelab con LAN plana y dispositivos IoT/invitados, ¿severidad?",
+      "choices": [
+        { "value": "media", "description": "Media: confia excesivamente en la LAN; conviene restringir a /24 o IPs concretas, usar squash a un uid de servicio minimo y considerar Kerberos o solo Samba con auth." },
+        { "value": "alta", "description": "Alta: rw + all_squash al uid 1000 sobre /16 equivale a compartir la NAS con cualquier host comprometido de la red." },
+        { "value": "baja", "description": "Baja: en una red domestica de confianza el rw entre hosts es aceptable." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "riesgo_docker_bypass_edge",
+      "instructions": "En el VPS publico, Docker (usado por Dokploy/Traefik) puede publicar puertos de contenedores en 0.0.0.0 eludiendo el firewall de NixOS; solo el panel 3000 tiene una regla raw de guarda (insertada una vez en el arranque, no reconciliada). Cualquier app Dokploy que publique un puerto podria quedar expuesta a internet sin pasar por 22/80/443. ¿Que prioridad de mitigacion recomiendas?",
+      "choices": [
+        { "value": "alta", "description": "Alta en el edge publico: restringir publicacion de puertos a loopback/tailscale, usar una cadena DOCKER-USER con allowlist o integrar el firewall, y monitorizar/reconciliar la regla raw." },
+        { "value": "media", "description": "Media: Dokploy/Traefik solo publica 80/443 por defecto y el panel esta guardado; el riesgo depende de apps futuras." },
+        { "value": "baja", "description": "Baja: Docker y NixOS firewall conviven sin bypass real en la practica." }
+      ]
+    }
+  ]
+}

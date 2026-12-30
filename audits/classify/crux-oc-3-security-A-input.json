@@ -1,0 +1,45 @@
+{
+  "state": "Auditoria de seguridad del repositorio PUBLICO enerBydev/nixos-dendritic (NixOS 26.11, patron Dendritic, 5 hosts: enerbypc, enerbydev, enerbywork, enerbyserver, enerbyservice), commit f7b79ac rama docs/audit-crux-oc-3-security. Hechos verificados: (1) modules/options.nix:19 trae como default UNA clave publica ssh-ed25519 real con comentario enerby@nixos-dendritic; su huella SHA256:jft/yGQThTE1AUYmKXmriZe+eme3rKO7zuW89UgS6QI coincide exactamente con ~/.ssh/id_ed25519.pub de la maquina de administracion (enerbydev), y la clave privada ~/.ssh/id_ed25519 existe con permisos 600 PERO SIN passphrase (ssh-keygen -y -P '' exitoso). Esa misma clave es la unica en ~/.ssh/authorized_keys y la default de sshAuthorizedKeys para los 5 hosts (AllowUsers=enerby, PasswordAuthentication=false, PermitRootLogin=no). (2) En esta misma maquina enerbydev existe /home/enerby/nixos-secrets/ con enerbywork.age, enerbyserver.age, enerbyservice.age (claves PRIVADAS age, 600) y enerbyserver-cache-1.secret (clave privada de firma Harmonia, 600) mas la .pub; el directorio es 700. El runbook privado docs/internal/runbooks/secrets-and-keys.md confirma que ahi viven las tres claves de descifrado de todos los hosts. enerbydev es el host de uso diario con Docker, libvirt, toolchains, navegador, clientes IA (opencode/claude-code) y grupo docker. (3) El UUID LUKS real de la swap de la VM enerbydev 24b26d54-32b3-4c03-9cab-6333057d2ba1 aparece en README.md:23 y en el submódulo PUBLICO docs/public (storage-hibernation.md lineas 14/42/45 y validation.md:15), pese a que AGENTS.md regla 8 y SECURITY.md prometen UUIDs reales fuera del repo publico. El UUID de root d783b5aa... solo esta en el submódulo privado. gitleaks 8.30.1 sobre historial, arbol y submódulos publico/interno: 0 hallazgos. No hay claves privadas age/SSH ni tokens en todo el historial git. (4) secrets/server/example.yaml es en realidad el archivo SOPS productivo (defaultSopsFile en server-secrets.nix:10) con 4 secretos cifrados reales (grafana-admin, grafana-secret-key, harmonia-cache-key, forgejo-runner-token placeholder).",
+  "questions": [
+    {
+      "type": "choice",
+      "name": "severidad_clave_ssh_default_real",
+      "instructions": "Un repo publico de configuracion NixOS incluye como valor por defecto la clave publica REAL del mantenedor (no un placeholder), que coincide con su clave privada local sin passphrase, y esa clave autoriza al usuario enerby en los 5 hosts, incluido el VPS publico enerbyservice. Para terceros que clonen el repo tal cual, la clave del mantenedor quedaria autorizada en sus maquinas. ¿Que severidad asignas al conjunto (clave real como default + privada sin passphrase + una sola clave para todos los hosts)?",
+      "choices": [
+        { "value": "alta", "description": "Riesgo alto: clave de acceso real y universal, privada sin passphrase y reutilizada en el edge publico; debe sustituirse por placeholder y separar claves por host." },
+        { "value": "media", "description": "Riesgo medio: la clave publica no es secreta y SSH es solo llave, pero la reutilizacion y falta de passphrase amplian el impacto." },
+        { "value": "baja", "description": "Riesgo bajo: publicar una clave publica es seguro por diseno; la passphrase es opcional." },
+        { "value": "informativa", "description": "No es una vulnerabilidad, solo una nota de higiene." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "riesgo_concentracion_claves_age_en_dev",
+      "instructions": "Las claves privadas age de work, server y service, mas la clave privada de firma de la cache Harmonia, viven en /home/enerby/nixos-secrets del host enerbydev (uso diario: navegador, Docker, libvirt, toolchains, agentes IA con codigo de terceros, usuario en grupo docker). No estan en un resguardo offline pese a que el runbook las describe como resguardo. El directorio y archivos tienen permisos correctos (700/600). Si enerbydev se compromete, el atacante obtiene las claves que descifran todos los secretos del repo y la clave SSH sin passphrase. ¿Como calificas este riesgo de concentracion?",
+      "choices": [
+        { "value": "alto", "description": "Alto: un solo puesto de trabajo expuesto concentra el material criptografico de todos los hosts; el 'resguardo offline' no es tal." },
+        { "value": "medio", "description": "Medio: los permisos son correctos y las claves no estan en el repo, pero la concentracion y el perfil del host aumentan la probabilidad." },
+        { "value": "bajo", "description": "Bajo: el aislamiento por host ya existe en el repo y los permisos protegen las claves." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "severidad_uuid_luks_publico",
+      "instructions": "Un UUID LUKS real (el de la particion swap cifrada y dispositivo de resume de la VM de desarrollo) esta publicado en el repo principal y en la documentacion publica (5 ocurrencias en 3 archivos), contradiciendo la politica explicita de no publicar UUIDs reales. Un UUID de dispositivo no es una clave ni permite descifrar por si solo, pero identifica de forma estable almacenamiento/topologia y ayuda a un atacante fisico o forense; ademas la politica del repo lo clasifica como no publicable. ¿Severidad?",
+      "choices": [
+        { "value": "baja_media", "description": "Baja-media: no es un secreto criptografico, pero es un identificador real prohibido por la propia politica y expone detalles de almacenamiento." },
+        { "value": "alta", "description": "Alta: cualquier UUID de cifrado de disco en un repo publico debe tratarse como fuga sensible y rotarse." },
+        { "value": "informativa", "description": "Informativa: los UUID de LUKS son publicos por naturaleza en cabeceras y no aportan riesgo real." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "archivo_example_es_secreto_productivo",
+      "instructions": "¿Es una mala practica de seguridad tratar secrets/server/example.yaml como el archivo SOPS real y productivo (defaultSopsFile, con la clave privada de firma Harmonia y contrasenas de Grafana cifradas) pese a llamarse 'example', en vez de usar un example.yaml con valores dummy y un secrets/server/server.yaml real ignorado/gestionado aparte?",
+      "criteria": {
+        "true": "El nombre 'example' induce a error, puede llevar a borrarlo/reemplazarlo pensando que es de juguete, y mezcla plantilla con secreto productivo; conviene separar ejemplo dummy de secretos reales.",
+        "false": "Como esta cifrado con SOPS y es el unico archivo de secretos, el nombre no importa; es aceptable."
+      }
+    }
+  ]
+}
