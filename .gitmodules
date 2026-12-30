@@ -1,0 +1,8 @@
+[submodule "docs/public"]
+	path = docs/public
+	url = https://github.com/enerBydev/nixos-dendritic-docs-public.git
+	branch = main
+[submodule "docs/internal"]
+	path = docs/internal
+	url = git@github.com:enerBydev/nixos-dendritic-docs-internal.git
+	branch = main
