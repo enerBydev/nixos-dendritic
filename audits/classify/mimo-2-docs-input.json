@@ -1,0 +1,81 @@
+{
+  "state": "Auditoría profunda (solo lectura) de DOCUMENTACIÓN, CI/CD, GITHUB Y COHERENCIA del repo público enerBydev/nixos-dendritic (NixOS 26.11 Dendritic, 5 hosts), rama docs/audit-mimo-2-docs sobre dev@f7b79ac (10 commits, tag v0.1.0 ligero apuntando al HEAD). Hechos verificados: (1) NINGUNA rama protegida: gh api branches/main|dev|qa%2Fstaging/protection -> 404 'Branch not protected', rulesets vacío; sin embargo README.md:89, CONTRIBUTING.md:13 y docs/public/ci-cd.md:12,16 afirman que main/dev están protegidas con PR obligatorio, checks nix-validate/pr-policy, enforce_admins, sin force-push. (2) GitHub Actions NUNCA ejecutado: actions/runs total_count=0 pese a 5 workflows activos y pushes a main/dev/qa/staging (2026-12-30T22:12Z); 0 PRs, 0 issues; main, dev y qa/staging apuntan al mismo commit f7b79ac (flujo jamás ejercitado). (3) Config de repo difiere de scripts/github/configure-branch-protection.sh (allow_rebase_merge=true vs false, allow_update_branch=false vs true, has_wiki=true vs false, has_projects=true vs false) y las labels que crea el script (triage, host-change, dependencies, ci, security, release) NO existen en GitHub, aunque bug_report.yml:4, host_change.yml:4 y dependabot.yml las referencian -> el script nunca se ejecutó. (4) Versionado desalineado: tag v0.1.0 creado manualmente (ligero) en el HEAD; API releases devuelve [] y releases/tags/v0.1.0 -> 404 (la página HTML /releases/tag/v0.1.0 responde 200 como vista de tag); release-please nunca corrió (0 runs); CHANGELOG.md [0.1.0] no incluye los feats GeForceNOW/worktrunk/Btrfs que sí están dentro del tag pero sí en [Unreleased] -> sección Unreleased huérfana. (5) Secciones de publicación obsoletas: README.md:104-120 y docs/public/ci-cd.md:35-53 dicen 'pendiente de credenciales' y 'no hay gh/token/llave SSH' cuando los 3 repos GitHub existen y están pushados; runbooks internos igual. (6) Secret scanning y vulnerability alerts desactivados (404) en el repo público; docs/public/secrets.md:2 dice 'gitleaks corre ... y en CI' pero el CI de GitHub nunca corrió. (7) Protección de ramas de submódulos: docs-public sin protección (404) pese a ci-cd.md:17; docs-internal imposible en plan free (403 'Upgrade to GitHub Pro or make this repository public') y la doc no lo menciona. (8) UUID LUKS real /dev/mapper/luks-24b26d54-32b3-4c03-9cab-6333057d2ba1 publicado en README.md:23, docs/public/storage-hibernation.md y docs/public/validation.md contradice SECURITY.md:17 ('UUIDs fuera del repo público'). (9) Verificaciones POSITIVAS: ./scripts/ci/check.sh pasó completo en esta sesión (nix fmt 59 archivos, flake check all checks passed, eval de 5 hosts, gitleaks no leaks, actionlint/yamllint/shellcheck OK); las 20 versiones de tools.md coinciden exactamente con nix eval del nixpkgs lockeado (starship 1.28.1, zoxide 0.10.0, fzf 0.75.0, broot 1.61.0, atuin 18.26.0, yazi 26.9.1, carapace 1.8.2, direnv 2.38.2, nix-direnv 3.2.0, opencode 2.3.0, claude-code 2.1.331, git 2.56.1, gh 2.108.0, sublime4 4215, obsidian 1.15.1, worktrunk 0.83.0, nodejs_24, dotnet-sdk_10, python3 3.14.10, jdk 21); aspectos por host en hosts.md coinciden 5/5 con modules/hosts/*.nix; puertos/retenciones de enerbyserver coinciden con server-*.nix; submódulos sincronizados con sus remotos (e886f9c/af4527f); modelos de secretos, flatpak GeForceNOW, Dokploy v0.31.13+hash, clave SSH por defecto y sintaxis age-keygen -pq=false verificados; enlaces externos principales responden 200. Modelo: opencode/mimo-v2.6-flash-free (subagente auditor).",
+  "questions": [
+    {
+      "type": "choice",
+      "name": "prioridad_proteccion_ramas",
+      "instructions": "Dado que main/dev/qa/staging no tienen ninguna protección ni rulesets mientras la documentación las afirma protegidas, ¿cuál es la prioridad correcta para resolverlo en este repositorio unipersonal?",
+      "choices": [
+        { "value": "alta_inmediata", "description": "Ejecutar configure-branch-protection.sh ahora y corregir la doc a 'pendiente' hasta verificar; es la base del flujo PR/checks documentado." },
+        { "value": "media_programada", "description": "Programarlo junto con la primera ola de PRs; mientras tanto basta con corregir la redacción de la doc." },
+        { "value": "baja_aceptable", "description": "Al ser repo unipersonal el riesgo es bajo; dejarlo para cuando haya colaboradores." },
+        { "value": "no_relevante", "description": "La protección no aporta nada mientras no haya otros committers; retirar las afirmaciones de la doc." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "docs_deben_declarar_pendiente",
+      "instructions": "README.md:89, CONTRIBUTING.md:13 y docs/public/ci-cd.md:16 deben dejar de presentar la protección de ramas como una realidad vigente y pasar a describirla como paso pendiente de ejecución/verificación, hasta que el script se ejecute.",
+      "criteria": {
+        "true": "La doc afirma como hecho algo verificado como falso (404 Branch not protected) y además contradice la propia sección 'Publicación remota (pendiente)' del mismo README; el lector/agente actuaría sobre una garantía inexistente.",
+        "false": "La redacción actual ya está suficientemente matizada ('configuración reproducible con el script') y no procede tocarla."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "estrategia_release_v010",
+      "instructions": "Con un tag v0.1.0 ligero en el HEAD creado manualmente, sin objeto Release en GitHub, release-please jamás ejecutado (0 runs) y feats ya etiquetados viviendo en [Unreleased] del CHANGELOG, ¿cuál es la estrategia de versionado correcta?",
+      "choices": [
+        { "value": "publicar_release_y_reubicar", "description": "Publicar el Release v0.1.0 con notas (o dejar que release-please lo haga) y mover los feats de [Unreleased] a [0.1.0] para que el tag y el CHANGELOG coincidan." },
+        { "value": "regenerar_con_release_please", "description": "Eliminar el tag manual y dejar que release-please genere tag + Release + CHANGELOG desde cero en el primer push a main." },
+        { "value": "mantener_y_limpiar_unreleased", "description": "Conservar el tag manual y vaciar [Unreleased] aceptando que esos feats nunca aparecerán en notas de release." },
+        { "value": "no_tocar_hasta_ci", "description": "No tocar nada hasta que GitHub Actions corra por primera vez y se valide release-please en producción." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "proteccion_antes_de_merges",
+      "instructions": "Ejecutar scripts/github/configure-branch-protection.sh (y crear las labels que faltan) antes de abrir o mergear cualquier PR de esta oleada de auditorías es una condición recomendable, no opcional.",
+      "criteria": {
+        "true": "Ya existen 5 ramas docs/audit-* en origin sin PR ni protección; sin checks ni reglas, la topología documentada (feature→dev→qa/staging→main) puede saltarse sin evidencia y los PR de auditoría no tendrían nix-validate/pr-policy que cumplir.",
+        "false": "Con un solo committer basta con revisar manualmente cada PR; aplicar protecciones ahora añade fricción sin beneficio."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "accion_para_ci_sin_ejecutar",
+      "instructions": "El CI de GitHub tiene 0 ejecuciones pese a pushes a main/dev y 5 workflows activos. ¿Cuál es la primera acción correcta para comprobarlo?",
+      "choices": [
+        { "value": "workflow_dispatch_ci", "description": "Lanzar manualmente ci.yml (workflow_dispatch ya existe) y verificar nix-validate en el runner público antes de cualquier PR." },
+        { "value": "esperar_pr_natural", "description": "Esperar al primer PR real y validar ahí que nix-validate y pr-policy corren." },
+        { "value": "revisar_settings_acciones", "description": "Revisar primero Settings→Actions (permisos, aprobación de runs, workflow restrictions) porque 0 runs sugiere que Actions estaba desactivado al pushear." },
+        { "value": "push_de_prueba", "description": "Hacer un push de prueba a dev para disparar CI y confirmar el trigger." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "uuid_luks_debe_retirarse",
+      "instructions": "El UUID real de mapper LUKS de la VM de enerbydev publicado en README.md:23, docs/public/storage-hibernation.md y docs/public/validation.md debe retirarse de los repos públicos por contradecir la política declarada en SECURITY.md:17 ('hardware-configuration real y UUIDs se mantienen fuera del repo público').",
+      "criteria": {
+        "true": "La política documentada es explícita y el valor es información de hardware local sin utilidad para el lector público; la propia doc interna ya aconseja no publicar identificadores de hardware.",
+        "false": "El UUID de una swap LUKS de VM no es sensible, es un ejemplo necesario para explicar la hibernación y retirarlo empeoraría la documentación."
+      }
+    },
+    {
+      "type": "score",
+      "name": "calidad_documentacion",
+      "instructions": "¿Qué calidad tiene la documentación auditada (README, AGENTS, CONTRIBUTING, SECURITY, CHANGELOG, docs/public, docs/internal) en precisión, completitud y utilidad para un lector nuevo? (0 = inútil, 4 = excelente)",
+      "levels": [
+        { "label": "Inútil" }, { "label": "Deficiente" }, { "label": "Aceptable" }, { "label": "Buena" }, { "label": "Excelente" }
+      ]
+    },
+    {
+      "type": "score",
+      "name": "coherencia_docs_vs_codigo",
+      "instructions": "¿Qué grado de coherencia real hay entre lo que afirma la documentación y el código/estado verificado (módulos, workflows, scripts, GitHub)? (0 = nada coherente, 4 = totalmente coherente)",
+      "levels": [
+        { "label": "Nula" }, { "label": "Baja" }, { "label": "Media" }, { "label": "Alta" }, { "label": "Total" }
+      ]
+    }
+  ]
+}
