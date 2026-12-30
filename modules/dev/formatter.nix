@@ -10,7 +10,10 @@
         deadnix.enable = true;
         statix.enable = true;
       };
-      settings.excludes = [ "hardware-configuration.nix" ];
+      settings.excludes = [
+        "hardware-configuration.nix"
+        "modules/_hardware/*"
+      ];
     };
   };
 }
