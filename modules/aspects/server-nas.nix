@@ -15,7 +15,7 @@ in
       settings = {
         global = {
           workgroup = "WORKGROUP";
-          "server string" = "energyserver NAS";
+          "server string" = "enerbyserver NAS";
           "map to guest" = "Never";
           "server min protocol" = "SMB2_10";
           "smb encrypt" = "desired";
@@ -54,6 +54,26 @@ in
     environment.systemPackages = with pkgs; [
       restic
       borgbackup
+    ];
+
+    # Puertos NAS sólo en lan0 (y Tailscale, trusted).
+    networking.firewall.interfaces.lan0.allowedTCPPorts = [
+      139
+      445
+      111
+      2049
+      20048
+      32765
+      32769
+    ];
+    networking.firewall.interfaces.lan0.allowedUDPPorts = [
+      137
+      138
+      111
+      2049
+      20048
+      32765
+      32769
     ];
   };
 }

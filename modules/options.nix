@@ -15,10 +15,12 @@
 
     sshAuthorizedKeys = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ ];
+      default = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGRwndEdRRcV8IFhMGGFaU/mbRH2QHTdgdZKqdJY9yFO enerby@nixos-dendritic"
+      ];
       description = ''
-        Claves públicas SSH del usuario. No incluir claves privadas; se pueden
-        añadir aquí o mantener en ~/.ssh/authorized_keys fuera del repo.
+        Claves públicas SSH del usuario. No incluir claves privadas; la clave
+        privada correspondiente se guarda fuera del repo (~/.ssh/id_ed25519).
       '';
     };
 

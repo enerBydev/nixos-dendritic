@@ -9,10 +9,10 @@ _: {
       dump.enable = true;
       settings = {
         server = {
-          DOMAIN = "energyserver";
-          ROOT_URL = "http://energyserver:3000/";
+          DOMAIN = "enerbyserver";
+          ROOT_URL = "http://enerbyserver:3000/";
           HTTP_PORT = 3000;
-          SSH_DOMAIN = "energyserver";
+          SSH_DOMAIN = "enerbyserver";
           DISABLE_SSH = true;
           LFS_START_SERVER = true;
         };
@@ -58,5 +58,8 @@ _: {
         wget
       ];
     };
+
+    # Forgejo accesible sólo en lan0 (y Tailscale, trusted).
+    networking.firewall.interfaces.lan0.allowedTCPPorts = [ 3000 ];
   };
 }

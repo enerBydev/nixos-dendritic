@@ -9,9 +9,10 @@ result
 *.age
 !secrets/*.age
 /keys/
-/secrets/*.dec.yaml
-/secrets/*.dec.json
-/secrets/*.dec.env
+/secrets/**/*.dec.yaml
+/secrets/**/*.dec.json
+/secrets/**/*.dec.env
+/secrets/**/*.plain.*
 /hardware.local.nix
 /_local/
 *.pem

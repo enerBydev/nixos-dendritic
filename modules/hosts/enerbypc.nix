@@ -33,7 +33,7 @@ let
     environment.systemPackages = [
       (import ../_lib/mk-ssh-welcome.nix {
         inherit pkgs;
-        hostName = "enerbypc";
+        inherit hostName;
         profile = "Daily PC personal";
         role = "Ocio, multimedia, navegador personal y gaming";
         network = "LAN doméstica";
@@ -43,6 +43,5 @@ let
   };
 in
 {
-  flake.modules.nixos."host-${hostName}" = hostModule;
   dendritic.hosts.${hostName} = hostModule;
 }

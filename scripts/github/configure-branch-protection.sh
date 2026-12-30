@@ -32,12 +32,13 @@ create_label "security" "b60205" "Seguridad (usar Security Advisory si es vulner
 create_label "release" "0e8a16" "Release / versionado"
 
 echo "== Configurando opciones de merge y repositorio =="
+# delete_branch_on_merge=false evita borrar dev al mergear dev -> qa/staging.
 gh api -X PATCH "repos/$repo" \
   -F allow_squash_merge=true \
   -F allow_merge_commit=true \
   -F allow_rebase_merge=false \
   -F allow_update_branch=true \
-  -F delete_branch_on_merge=true \
+  -F delete_branch_on_merge=false \
   -F has_issues=true \
   -F has_projects=false \
   -F has_wiki=false \

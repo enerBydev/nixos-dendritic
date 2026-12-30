@@ -28,6 +28,12 @@ _: {
       openFirewall = false;
     };
 
+    # Grafana y Prometheus sólo en la LAN lógica lan0 (y Tailscale, trusted).
+    networking.firewall.interfaces.lan0.allowedTCPPorts = [
+      3001
+      9090
+    ];
+
     services.grafana = {
       enable = true;
       # Grafana 13 separó los datasources Prometheus/Loki del paquete base.
@@ -39,8 +45,8 @@ _: {
         server = {
           http_addr = "0.0.0.0";
           http_port = 3001;
-          domain = "energyserver";
-          root_url = "http://energyserver:3001/";
+          domain = "enerbyserver";
+          root_url = "http://enerbyserver:3001/";
         };
         security = {
           admin_user = "admin";
@@ -132,7 +138,7 @@ _: {
       loki.source.journal "journal" {
         forward_to = [loki.write.default.receiver]
         labels = {
-          host = "energyserver",
+          host = "enerbyserver",
           job = "systemd-journal",
         }
       }

@@ -13,7 +13,6 @@ let
       server-nas
       server-cache
       server-ci
-      secrets-sops
       server-secrets
       user-enerby
     ]);
@@ -24,38 +23,19 @@ let
 
     # Cero puertos a internet: sólo tailscale0 (trusted por el aspecto tailscale)
     # y la interfaz LAN lógica "lan0" (ajustar al nombre real de la NIC).
+    # Cada aspecto de servicio abre sus propios puertos en lan0; aquí sólo SSH.
     networking.firewall = {
+      enable = true;
       allowedTCPPorts = [ ];
       allowedUDPPorts = [ ];
-      interfaces.lan0.allowedTCPPorts = [
-        22 # SSH por llave
-        3000 # Forgejo
-        3001 # Grafana
-        5000 # Harmonia
-        9090 # Prometheus
-        139 # Samba
-        445 # Samba
-        111 # rpcbind/NFS
-        2049 # NFS
-        20048 # mountd
-        32765 # statd
-        32769 # lockd
-      ];
-      interfaces.lan0.allowedUDPPorts = [
-        137 # NetBIOS
-        138 # NetBIOS
-        111
-        2049
-        20048
-        32765
-        32769
-      ];
+      logRefusedConnections = true;
+      interfaces.lan0.allowedTCPPorts = [ 22 ];
     };
 
     environment.systemPackages = [
       (import ../_lib/mk-ssh-welcome.nix {
         inherit pkgs;
-        hostName = "enerbyserver";
+        inherit hostName;
         profile = "Servidor Base Interno (Homelab / Infra)";
         role = "Monitoreo, NAS, caché binaria y CI local";
         network = "LAN / VPN Tailscale — sin puertos a internet";
@@ -65,6 +45,5 @@ let
   };
 in
 {
-  flake.modules.nixos."host-${hostName}" = hostModule;
   dendritic.hosts.${hostName} = hostModule;
 }

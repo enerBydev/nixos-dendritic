@@ -14,5 +14,8 @@ _: {
         ensureFree = "10G";
       };
     };
+
+    # Caché accesible sólo en lan0 (y Tailscale, trusted).
+    networking.firewall.interfaces.lan0.allowedTCPPorts = [ 5000 ];
   };
 }

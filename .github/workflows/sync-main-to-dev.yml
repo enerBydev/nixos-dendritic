@@ -63,7 +63,13 @@ jobs:
             git switch -c "$branch" origin/dev
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git merge --no-ff origin/main -m "chore: merge main into dev after $RELEASE_TAG"
+            if git merge --no-ff origin/main -m "chore: merge main into dev after $RELEASE_TAG"; then
+              echo "SYNC_HAS_CONFLICTS=false" >> "$GITHUB_ENV"
+            else
+              echo "SYNC_HAS_CONFLICTS=true" >> "$GITHUB_ENV"
+              git merge --abort || true
+              git switch -C "$branch" origin/dev
+            fi
             git push -u origin "$branch"
           fi
 
@@ -77,6 +83,9 @@ jobs:
             exit 0
           fi
           body="Back-merge automático de main a dev tras el release ${RELEASE_TAG}. Revisar conflictos y checks antes de mergear con merge commit."
+          if [[ "${SYNC_HAS_CONFLICTS:-false}" == 'true' ]]; then
+            body="${body}"$'\n\n'"⚠️ El merge automático tuvo conflictos y se abortó: esta rama parte de dev sin el merge. Resolver conflictos localmente (git merge origin/main), hacer push y luego mergear el PR."
+          fi
           gh pr create --base dev --head "$SYNC_BRANCH" \
             --title "chore: sync main into dev after ${RELEASE_TAG}" \
             --body "$body"

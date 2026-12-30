@@ -31,7 +31,8 @@ yamllint -c .yamllint.yml .github/workflows .github/ISSUE_TEMPLATE .sops.yaml
 
 echo
 echo "== 6. Shell scripts =="
-shellcheck scripts/ci/*.sh scripts/github/*.sh
+mapfile -t SHELL_SCRIPTS < <(find scripts -type f -name '*.sh' | sort)
+shellcheck "${SHELL_SCRIPTS[@]}"
 
 echo
 echo "== 7. Política de ramas y título (si hay variables de PR) =="

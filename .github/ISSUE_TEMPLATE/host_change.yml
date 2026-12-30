@@ -38,3 +38,5 @@ body:
           required: false
         - label: He revisado que no se añaden apps GUI a hosts headless
           required: true
+        - label: He documentado en el PR cualquier puerto, firewall o secreto afectado
+          required: true

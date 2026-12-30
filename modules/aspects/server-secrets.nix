@@ -1,8 +1,16 @@
-_: {
+{ inputs, ... }:
+{
   flake.modules.nixos.server-secrets = {
-    sops.defaultSopsFile = ../../secrets/server/example.yaml;
+    imports = [ inputs.sops-nix.nixosModules.sops ];
 
-    # Password inicial del admin de Grafana (leído vía $__FILE).
+    sops = {
+      age.keyFile = "/var/lib/sops-nix/key.txt";
+      age.generateKey = false;
+      validateSopsFiles = true;
+      defaultSopsFile = ../../secrets/server/example.yaml;
+    };
+
+    # Password inicial del admin de Grafana (leído vía $__file).
     sops.secrets."server/grafana-admin" = {
       key = "grafana-admin";
       owner = "grafana";
@@ -17,15 +25,19 @@ _: {
       mode = "0400";
     };
 
-    # Token de registro de forgejo-runner; sustituir el dummy por uno real.
+    # Token de registro de forgejo-runner; sustituir el placeholder por uno real.
     sops.secrets."server/forgejo-runner-token" = {
       key = "forgejo-runner-token";
+      owner = "root";
+      group = "root";
       mode = "0400";
     };
 
-    # Clave privada de firma de la caché binaria Harmonia (energyserver-cache-1).
+    # Clave privada de firma de la caché binaria Harmonia (enerbyserver-cache-1).
     sops.secrets."server/harmonia-cache-key" = {
       key = "harmonia-cache-key";
+      owner = "root";
+      group = "root";
       mode = "0400";
     };
   };

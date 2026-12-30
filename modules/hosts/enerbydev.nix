@@ -40,7 +40,7 @@ let
     environment.systemPackages = [
       (import ../_lib/mk-ssh-welcome.nix {
         inherit pkgs;
-        hostName = "enerbydev";
+        inherit hostName;
         profile = "Dev Lab / Daily Hybrid";
         role = "I+D, diseño, programación, arquitectura e ingeniería IT";
         network = "LAN / VPN Tailscale";
@@ -50,6 +50,5 @@ let
   };
 in
 {
-  flake.modules.nixos."host-${hostName}" = hostModule;
   dendritic.hosts.${hostName} = hostModule;
 }
