@@ -3,8 +3,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-HOSTS=(enerbypc enerbydev enerbywork enerbyserver enerbyservice)
-
 echo "== 1. Formato (treefmt) =="
 nix fmt -- --ci
 
@@ -14,10 +12,9 @@ nix flake check --no-build
 
 echo
 echo "== 3. Evaluación de los 5 hosts (drvPath) =="
-for host in "${HOSTS[@]}"; do
-  drv="$(nix eval --raw ".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath")"
-  printf '%-15s %s\n' "$host" "$drv"
-done
+nix eval --json .#nixosConfigurations \
+  --apply 'cfgs: builtins.mapAttrs (_host: cfg: cfg.config.system.build.toplevel.drvPath) cfgs' \
+  | jq -r 'to_entries[] | "\(.key)\t\(.value)"' | sort
 
 echo
 echo "== 4. Secretos (gitleaks) =="
