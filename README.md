@@ -20,7 +20,7 @@ Configuración **NixOS 26.11** en patrón **Dendritic** (`flake-parts` + `import
 
 **Git**: `user-base.nix` declara `programs.git.settings` con `user.name = "Rene Mendoza"`, `user.email = "admin@enerby.dev"` e `init.defaultBranch = "main"` (se escribe en `~/.config/git/config`). El repo `/etc/nixos` conserva además su configuración local en `.git/config` (`user.name`, `user.email`, `commit.gpgsign=false`, remotos y submódulos), que tiene prioridad en ese repo.
 
-**Almacenamiento/hibernación**: aspectos `filesystem-btrfs` (`services.btrfs.autoScrub` mensual) y `power-hibernation` (exige `boot.resumeDevice`); las plantillas de `enerbypc`, `enerbydev`, `enerbywork` y `enerbyserver` usan Btrfs + swap LUKS + `boot.resumeDevice`, y la VM real `enerbydev` tiene `boot.resumeDevice = "/dev/mapper/luks-24b26d54-32b3-4c03-9cab-6333057d2ba1"`. Ver [docs/public/storage-hibernation.md](docs/public/storage-hibernation.md).
+**Almacenamiento/hibernación**: aspectos `filesystem-btrfs` (`services.btrfs.autoScrub` mensual) y `power-hibernation` (exige `boot.resumeDevice`); las plantillas de `enerbypc`, `enerbydev`, `enerbywork` y `enerbyserver` usan Btrfs + swap LUKS + `boot.resumeDevice`, y la VM real `enerbydev` tiene `boot.resumeDevice = "/dev/mapper/luks-<uuid-swap>"`. Ver [docs/public/storage-hibernation.md](docs/public/storage-hibernation.md).
 
 **Bienvenida SSH dinámica:** cada host genera un paquete `ssh-welcome` con su perfil/rol/red; `zsh` lo ejecuta sólo si `$SSH_CONNECTION` está definido y con guard `SSH_WELCOME_SHOWN`. Ver [docs/public/tools.md](docs/public/tools.md).
 
