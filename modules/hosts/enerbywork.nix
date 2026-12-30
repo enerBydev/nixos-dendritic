@@ -18,7 +18,6 @@ let
       thunderbird
       hardening-workstation
       secrets-sops
-      work-secrets
       user-enerby
     ]);
 

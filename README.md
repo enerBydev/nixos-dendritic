@@ -128,6 +128,6 @@ Llamadas reales a `tools.classify` (OpenCode 2.6.7, modelo `opencode/jev-1.13-fr
 
 - La VM actual ejecuta la generación anterior; **no se hizo switch** a la nueva configuración multi-host en esta sesión (se validó evaluación de los 5 hosts, flake check y CI local). El `switch` a `enerbydev` con COSMIC requiere ventana de mantenimiento.
 - Las plantillas de hardware de 4 hosts son genéricas; requieren `nixos-generate-config` en cada máquina.
-- Los secretos de ejemplo son **dummies**; rotar antes de producción, registrar runner de Forgejo, crear admin y desplegar claves age privadas.
+- En `secrets/server/example.yaml`, Grafana (`admin_password`, `secret_key`) y la clave de firma de Harmonia son valores aleatorios reales cifrados; solo `forgejo-runner-token` queda como placeholder hasta registrar el runner. `enerbywork` y `enerbyservice` tienen `sops-nix` configurado con clave propia pero aún sin secretos declarados. Desplegar las claves age privadas en `/var/lib/sops-nix/key.txt` y crear admin de Forgejo antes de producción.
 - Dokploy es híbrido (bootstrap declarado + gestión imperativa de apps/Traefik); su panel 3000 queda restringido a Tailscale/loopback por regla raw y debe deshabilitarse tras configurar dominio.
 - `nix flake check` emite `warning: unknown flake output 'modules'` (esperado por `flake-parts.flakeModules.modules`).

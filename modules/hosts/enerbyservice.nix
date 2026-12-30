@@ -12,7 +12,6 @@ let
       edge-dokploy
       hardening-edge
       secrets-sops
-      service-secrets
       user-enerby
     ]);
 
