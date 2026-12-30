@@ -1,0 +1,120 @@
+{
+  "state": "Auditoría del repositorio público enerBydev/nixos-dendritic (NixOS 26.11 Dendritic) en el worktree /home/enerby/audit-worktrees/ds-tr-3-devops, rama docs/audit-ds-tr-3-devops, commit base f7b79ac (10 commits, 102 archivos rastreados). Estado real observado con gh api/git (solo lectura): ramas main, dev y qa/staging existen y todas apuntan a f7b79ac; tag v0.1.0 apunta al mismo commit; no hay GitHub Release publicado. GitHub: main/dev/qa/staging unprotected=false, protection API 404, rulesets []; ajustes reales allow_rebase_merge=true, allow_update_branch=false, has_wiki=true, has_projects=true (el script configure-branch-protection.sh pretendía lo contrario); 0 Actions runs totales aunque los 5 workflows están active; secrets de Actions vacío (no existe RELEASE_PLEASE_TOKEN); labels solo los por defecto de GitHub (faltan triage, host-change, dependencies, ci, security, release); Dependabot security updates disabled y vulnerability-alerts 404; secret_scanning y push_protection enabled, non_provider_patterns y validity_checks disabled; allowed_actions=all, sha_pinning_required=false. Workflows: ci.yml, pr-policy.yml, release-please.yml, sync-main-to-dev.yml, host-build.yml; acciones fijadas por SHA verificadas contra tags upstream (actions/checkout v7.0.1, DeterminateSystems/nix-installer-action v23, googleapis/release-please-action v5.0.3). Validación local en el worktree: nix flake check --no-build OK; actionlint, yamllint (workflows/ISSUE_TEMPLATE/.sops.yaml), shellcheck y gitleaks git/dir OK; check.sh usa [[ -d .git ]] y en worktrunk (.git es archivo) cae a gitleaks dir en vez de historial git. Versionado: release-please-config.json release-type simple, manifest 0.1.0, CHANGELOG con Unreleased al mismo commit del tag v0.1.0; no existe version.txt aunque release-please docs/simple strategy lo exige (createIfMissing:false). sync-main-to-dev.yml: ante conflictos hace merge --abort, git switch -C origin/dev, push de rama idéntica a dev y luego intenta gh pr create (fallará o no aporta merge). Documentación: README y docs/public/ci-cd.md aún dicen publicación pendiente de credenciales; docs/public/ci-cd.md afirma que GitHub no permite restringir por API el método de merge por rama, pero rulesets pull_request soporta allowed_merge_methods; docs no listan host-build.yml; README/docs/public/validation.md/docs/public/storage-hibernation.md exponen el UUID LUKS real de enerbydev (luks-24b26d54-32b3-4c03-9cab-6333057d2ba1) pese a AGENTS.md regla 8 y a que las plantillas públicas son genéricas. Submódulos: docs/public (HTTPS, main e886f9c) y docs/internal (SSH, privado, main af4527f) sincronizados con sus remotos; CI no los clona; docs/public main sin protección (404), docs/internal sin protección y API 403 por plan gratuito/privado; ambos tienen CODEOWNERS; instrucciones de clon con --recurse-submodules fallan sin acceso SSH al privado. Evidencia interna de validación (local-check.log, fresh-clone.txt) corresponde a bd7352f/9 commits, no a f7b79ac/10 commits.",
+  "questions": [
+    {
+      "type": "predicate",
+      "name": "proteccion_ramas_ausente_bloqueante",
+      "instructions": "La documentación (CONTRIBUTING.md, docs/public/ci-cd.md) y scripts/github/configure-branch-protection.sh definen main/dev protegidas con PR, checks obligatorios y enforce_admins, pero en GitHub las tres ramas están unprotected, la API de protección devuelve 404 y rulesets está vacío. ¿Es un hallazgo crítico/bloqueante que impide considerar operativo el CI/CD y el flujo de ramas?",
+      "criteria": {
+        "true": "Las protecciones documentadas no existen en GitHub; cualquiera con escritura puede force-push/borrar y los checks obligatorios no se exigen, por lo que el contrato de ramas es solo documental y debe corregirse antes de operar.",
+        "false": "No es bloqueante; el flujo de ramas funciona igual sin protecciones en GitHub y basta documentarlo."
+      }
+    },
+    {
+      "type": "predicate",
+      "name": "ci_remoto_sin_ejecuciones_riesgo",
+      "instructions": "Los 5 workflows figuran active en GitHub pero la API reporta total_count=0 runs (nunca se ejecutó CI ni Release Please en GitHub); la evidencia de validación es solo local y release-please.yml depende de workflow_run de CI exitoso en main. ¿Es un riesgo bloqueante no tener ninguna ejecución remota verificada?",
+      "criteria": {
+        "true": "Sin una ejecución real en GitHub no está probado que CI, permisos, caché Nix, release-please ni checks requeridos funcionen en Actions; además el flujo release depende de esa primera ejecución.",
+        "false": "Basta con que check.sh pase localmente; no hace falta verificar Actions en GitHub."
+      }
+    },
+    {
+      "type": "predicate",
+      "name": "pat_obligatorio_fallar_rapido",
+      "instructions": "release-please.yml y sync-main-to-dev.yml usan `secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN`, pero el repo no tiene ningún secret configurado. Según docs de GitHub, los eventos generados con GITHUB_TOKEN no crean nuevos workflow runs (salvo workflow_dispatch/repository_dispatch), por lo que el PR de release no dispara CI/pr-policy y release:published no dispara sync-main-to-dev. ¿Debe el workflow exigir PAT o GitHub App token y fallar rápido si falta, en vez de degradar silenciosamente a GITHUB_TOKEN?",
+      "criteria": {
+        "true": "El fallback silencioso rompe checks obligatorios y back-merge; conviene validar el secret al inicio (o emitir error claro) y documentar PAT/App token como requisito real.",
+        "false": "El fallback a GITHUB_TOKEN es suficiente y no importa que no dispare workflows posteriores."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "autenticacion_release_please",
+      "instructions": "¿Qué mecanismo de autenticación conviene para que el PR de release-please dispare CI/pr-policy y el evento release:published dispare el back-merge en un repo unipersonal?",
+      "choices": [
+        { "value": "pat_release_please", "description": "PAT fine-grained guardado como secret RELEASE_PLEASE_TOKEN con contents:write y pull-requests:write, exigido explícitamente en el workflow." },
+        { "value": "github_app_token", "description": "GitHub App token efímero (p. ej. actions/create-github-app-token) con permisos mínimos, sin PAT de larga duración." },
+        { "value": "github_token_suficiente", "description": "Usar solo GITHUB_TOKEN y aceptar que no se disparen CI ni back-merge automáticos." },
+        { "value": "fallback_silencioso", "description": "Mantener RELEASE_PLEASE_TOKEN || GITHUB_TOKEN sin aviso ni validación." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "simple_sin_version_txt_defecto",
+      "instructions": "release-please-config.json usa release-type 'simple', cuya documentación oficial y cuyo código (Simple.buildUpdates) requieren version.txt con createIfMissing:false; el repositorio no tiene version.txt (solo CHANGELOG.md y manifiesto 0.1.0). ¿Es un defecto de configuración de versionado?",
+      "criteria": {
+        "true": "El PR de release de release-please no podrá actualizar version.txt al no existir, incumpliendo el contrato de release-type simple; hay que crear version.txt o usar una estrategia adecuada y probar release-please.",
+        "false": "release-type simple funciona igual sin version.txt; no es un problema."
+      }
+    },
+    {
+      "type": "predicate",
+      "name": "tag_sin_release_inconsistente",
+      "instructions": "El tag v0.1.0 existe en GitHub apuntando a f7b79ac (mismo commit que main/dev/qa/staging), no hay ningún GitHub Release publicado y el CHANGELOG tiene cambios bajo [Unreleased] en ese mismo commit etiquetado. ¿Es una inconsistencia de release/versionado que hay que corregir?",
+      "criteria": {
+        "true": "Tag, manifiesto, CHANGELOG y ausencia de GitHub Release no son coherentes; release-please no verá commits posteriores al tag y las notas/evento release:published no reflejan esos cambios.",
+        "false": "Es normal tener tag v0.1.0 sin GitHub Release y cambios Unreleased dentro del mismo commit etiquetado."
+      }
+    },
+    {
+      "type": "predicate",
+      "name": "backmerge_conflicto_roto",
+      "instructions": "En sync-main-to-dev.yml, si `git merge --no-ff origin/main` falla por conflictos, el script hace git merge --abort, git switch -C rama origin/dev y git push de una rama idéntica a dev, y después intenta gh pr create hacia dev con un mensaje que dice que hay conflictos. ¿Es un defecto concreto del flujo de back-merge?",
+      "criteria": {
+        "true": "La rama queda igual que dev (sin commits nuevos) y el PR fallará o no representará el merge; el manejo de conflictos debe fallar con aviso/issue o crear una rama con contenido real, no un PR vacío.",
+        "false": "El manejo de conflictos es correcto y el PR de back-merge funcionará aunque haya conflictos."
+      }
+    },
+    {
+      "type": "predicate",
+      "name": "rulesets_metodo_merge_recomendado",
+      "instructions": "docs/public/ci-cd.md afirma que GitHub no permite restringir por API el método de merge por rama, pero la API de repository rulesets (regla pull_request) soporta allowed_merge_methods (merge/squash/rebase). Dado que se desea squash en dev y merge commit en main, ¿conviene corregir la documentación y migrar a rulesets para imponerlo?",
+      "criteria": {
+        "true": "Rulesets permite allowed_merge_methods por rama y otras reglas modernas; la limitación documentada está obsoleta y migrar reduce el riesgo de squash accidental en main.",
+        "false": "La documentación es correcta y las rulesets no permiten restringir métodos de merge por rama."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "estrategia_actualizacion_dependencias",
+      "instructions": "Hoy .github/dependabot.yml solo actualiza github-actions hacia dev (con labels dependencies/ci inexistentes), las security updates de Dependabot están deshabilitadas y no hay actualización automática para los submódulos ni para flake.lock. ¿Qué estrategia conviene adoptar?",
+      "choices": [
+        { "value": "actions_y_gitsubmodule_mas_flake", "description": "Ampliar Dependabot a github-actions y gitsubmodule, añadir workflow/renovate para flake.lock y habilitar Dependabot alerts/security updates y labels." },
+        { "value": "solo_actions", "description": "Mantener solo github-actions; submódulos y flake.lock se actualizan a mano." },
+        { "value": "renovate", "description": "Migrar todo (Actions, submódulos, flake.lock) a Renovate con una sola configuración." },
+        { "value": "manual", "description": "Desactivar Dependabot y actualizar manualmente todas las dependencias." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "uuid_real_docs_publica_viola_politica",
+      "instructions": "README.md, docs/public/validation.md y docs/public/storage-hibernation.md exponen el UUID LUKS real de enerbydev (luks-24b26d54-32b3-4c03-9cab-6333057d2ba1) en el repo público, pese a AGENTS.md regla 8 ('No commitear UUIDs reales ni detalles de hardware local si el repo es público') y a que las plantillas públicas dicen no contener UUIDs reales. ¿Es un hallazgo de seguridad/privacidad que debe redactarse?",
+      "criteria": {
+        "true": "Se está publicando un identificador real de hardware que la política prohíbe; debe sustituirse por placeholder, mantener el dato solo en docs/internal y revisar el historial público si se considera sensible.",
+        "false": "El UUID LUKS no es sensible y puede permanecer en documentación pública sin incumplir la política."
+      }
+    },
+    {
+      "type": "predicate",
+      "name": "check_worktree_gitleaks_gap",
+      "instructions": "scripts/ci/check.sh usa `if [[ -d .git ]]` para elegir `gitleaks git` o `gitleaks dir`. En worktrees de git (como los creados por worktrunk/wt usado en el repo), `.git` es un archivo regular, por lo que la validación local ejecuta gitleaks dir (solo árbol de trabajo) y no escanea el historial de commits. ¿Es un defecto que debe corregirse con git rev-parse --is-inside-work-tree?",
+      "criteria": {
+        "true": "En worktrees se pierde el escaneo del historial de git sin aviso; usar git rev-parse --is-inside-work-tree y gitleaks git en CI y worktrees es más fiable.",
+        "false": "No importa porque en worktrees no hace falta escanear el historial de commits."
+      }
+    },
+    {
+      "type": "score",
+      "name": "madurez_cicd",
+      "instructions": "¿Cuál es la madurez actual del CI/CD, ramas, versionado y gobierno de GitHub del repositorio, considerando que los linters/flake check pasan localmente pero faltan protecciones reales, no hay runs de Actions, no hay RELEASE_PLEASE_TOKEN, faltan labels, release-type simple sin version.txt y el back-merge tiene bugs?",
+      "levels": [
+        { "label": "Nula" },
+        { "label": "Baja" },
+        { "label": "Media" },
+        { "label": "Alta" },
+        { "label": "Completa" }
+      ]
+    }
+  ]
+}
