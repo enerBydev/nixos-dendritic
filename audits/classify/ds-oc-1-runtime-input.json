@@ -1,0 +1,84 @@
+{
+  "state": "Auditoría runtime/UX/operación/pruebas del repo NixOS 26.11 Dendritic en el commit f7b79ac (base dev), worktree ds-oc-1-runtime. Evidencia verificada: (1) en enerbyserver, services.harmonia.cache.signKeyPaths apunta a /run/secrets/server/harmonia-cache-key; el servicio harmonia corre User=harmonia Group=harmonia, pero sops.secrets.\"server/harmonia-cache-key\" está definido owner=root group=root mode=0400, por lo que no puede leer la clave. (2) docs/public/operations.md sección 1 de provisión usa nixos-generate-config | tee /mnt/etc/nixos/hardware-configuration.nix, luego sudo cp hardware-configuration.nix /etc/nixos/modules/_hardware/<host>.nix (sin scripts/use-local-hardware.sh ni skip-worktree) y nixos-rebuild switch --flake /etc/nixos#<host> en vez de nixos-install. (3) operations.md:160 documenta `wt config shell status`, que falla con `error: unrecognized subcommand 'status'` en worktrunk 0.83.0 (sí existen init/install/uninstall/show-theme). (4) operations.md:48 documenta `sudo -u forgejo forgejo admin user create ...`; forgejo no está en environment.systemPackages (forgejoPkgInSystem=false), por lo que el binario no está en PATH; además no pasa --config/--work-path. (5) zsh generado en enerbydev: FZF_CTRL_R_COMMAND=\"\" desactiva el bindkey de fzf y Atuin se sourced después y enlaza Ctrl-R a _atuin_search_widget; no hay conflicto real de Ctrl-R. Pero NixOS programs.zsh.enable=true deja enableGlobalCompInit=true (/etc/zshrc ejecuta compinit) y el .zshrc de Home Manager vuelve a ejecutar `autoload -U compinit && compinit` (compinit duplicado en cada shell interactivo). (6) hardening-common solo lo importan hardening-workstation (enerbywork) y hardening-edge (enerbyservice); enerbyserver, enerbydev y enerbypc no lo importan (enerbyserver expone SSH/Forgejo/Samba/NFS/Docker/runner en lan0/tailscale). (7) flatpak en enerbypc evalúa service/timer flatpak-managed-install(-timer) con Restart=on-failure/RestartSec=60s y OnCalendar=weekly, pero nunca se probó en vivo; Dokploy bootstrap pinneado v0.31.13 con hash, guard iptables raw en PREROUTING para puerto 3000, pero el update documentado es curl | sudo bash -s update sin verificación de hash y bootstrap sin prueba en VPS; hibernación validada solo por eval (no systemctl hibernate); sin tests automatizados de runtime/permisos/runbooks (solo check.sh estático y evidencias manuales en docs/internal/validation). La VM activa sigue en generación 5 sin switch. No hay MCP nix.* en la sesión: se usó CLI nix eval puntual por host documentando el fallback.",
+  "questions": [
+    {
+      "type": "predicate",
+      "name": "harmonia_clave_legible_servicio",
+      "instructions": "¿Puede el servicio systemd harmonia leer la clave de firma de caché configurada en signKeyPaths según la configuración actual de enerbyserver?",
+      "criteria": {
+        "true": "El archivo /run/secrets/server/harmonia-cache-key es propiedad de harmonia o tiene permisos de lectura para el usuario/grupo del servicio harmonia.",
+        "false": "El secreto es root:root 0400 y el servicio corre como User=harmonia Group=harmonia, por lo que no puede leerlo."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "prioridad_arreglo_runtime",
+      "instructions": "¿Qué corrección runtime/operativa debería hacerse primero antes de un switch real en enerbyserver/enerbyservice?",
+      "choices": [
+        { "value": "permisos_harmonia", "description": "Corregir owner/group del secreto sops server/harmonia-cache-key a harmonia:harmonia (o al usuario real del servicio) para que la caché binaria arranque y firme." },
+        { "value": "runbook_provision", "description": "Corregir el runbook de provisión para usar use-local-hardware.sh y nixos-install --flake en lugar de cp directo y nixos-rebuild switch." },
+        { "value": "runbook_forgejo_wt", "description": "Corregir los comandos documentados de Forgejo admin y worktrunk (wt config shell status, ruta del binario/config)." },
+        { "value": "compinit_duplicado", "description": "Desactivar compinit global de NixOS o el de Home Manager para evitar doble compinit en cada shell." },
+        { "value": "ninguna", "description": "No hay correcciones runtime prioritarias; todo es correcto." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "runbook_provision_usa_nixos_install",
+      "instructions": "¿El runbook de provisión de docs/public/operations.md instala el sistema destino con nixos-install y usa scripts/use-local-hardware.sh para preservar la plantilla pública?",
+      "criteria": {
+        "true": "El runbook monta /mnt, usa nixos-install --flake y scripts/use-local-hardware.sh o skip-worktree para el hardware real.",
+        "false": "El runbook copia hardware-configuration.nix directamente sobre la plantilla rastreada y ejecuta nixos-rebuild switch en el entorno live."
+      }
+    },
+    {
+      "type": "choice",
+      "name": "estado_ctrl_r_zsh",
+      "instructions": "En el .zshrc generado de enerbydev (Home Manager), ¿qué integración queda para Ctrl-R y cómo se interpreta?",
+      "choices": [
+        { "value": "atuin_correcto", "description": "FZF_CTRL_R_COMMAND=\"\" hace que fzf no enlace Ctrl-R y Atuin, sourced después, enlaza _atuin_search_widget; Ctrl-R abre Atuin correctamente." },
+        { "value": "fzf_gana_incorrecto", "description": "fzf key-bindings enlaza Ctrl-R después que Atuin y se queda con la tecla, rompiendo Atuin." },
+        { "value": "conflicto_no_resuelto", "description": "Ambos se enlazan y hay advertencia/conflicto visible en cada shell." },
+        { "value": "sin_historial", "description": "Ninguno enlaza Ctrl-R; no hay búsqueda de historial interactiva." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "cobertura_hardening_common",
+      "instructions": "¿Qué hosts importan actualmente el aspecto hardening-common (fail2ban, AppArmor, auditd, sysctl y sshd hardening)?",
+      "choices": [
+        { "value": "solo_work_y_service", "description": "Solo enerbywork (hardening-workstation) y enerbyservice (hardening-edge); enerbyserver, enerbydev y enerbypc no lo importan." },
+        { "value": "todos", "description": "Los cinco hosts lo importan directa o indirectamente." },
+        { "value": "solo_service", "description": "Solo enerbyservice lo importa." },
+        { "value": "ninguno", "description": "Ningún host lo importa." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "estado_runbooks_operativos",
+      "instructions": "¿Cuál es el estado de los runbooks/comandos documentados revisados (operations.md, tools.md, storage-hibernation.md)?",
+      "choices": [
+        { "value": "correctos", "description": "Todos los comandos y rutas documentados son válidos y ejecutables tal cual." },
+        { "value": "errores_comandos_documentados", "description": "Hay comandos/rutas que fallan o son incorrectos: wt config shell status no existe, forgejo no está en PATH, provisión usa nixos-rebuild switch en vez de nixos-install y cp sin skip-worktree." },
+        { "value": "incompletos_sin_errores", "description": "Los comandos son válidos pero faltan pasos o advertencias." },
+        { "value": "obsoletos", "description": "Los runbooks describen una arquitectura anterior y no aplican al repo actual." }
+      ]
+    },
+    {
+      "type": "score",
+      "name": "madurez_pruebas_runtime",
+      "instructions": "¿Qué tan sólida es la batería de pruebas automatizadas de runtime (servicios systemd, permisos de secretos, zsh/welcome, hibernación, flatpak/Dokploy, runbooks)?",
+      "levels": [
+        { "label": "Nula" }, { "label": "Baja" }, { "label": "Media" }, { "label": "Alta" }, { "label": "Completa" }
+      ]
+    },
+    {
+      "type": "score",
+      "name": "riesgo_operativo_actual",
+      "instructions": "¿Cuál es el riesgo operativo restante si se hiciera switch en los hosts con hardware real y secretos desplegados, dado lo hallado?",
+      "levels": [
+        { "label": "Muy bajo" }, { "label": "Bajo" }, { "label": "Medio" }, { "label": "Alto" }, { "label": "Muy alto" }
+      ]
+    }
+  ]
+}
