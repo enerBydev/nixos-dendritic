@@ -1,0 +1,5 @@
+enerbydev	/nix/store/bcx3c76a5y0xj4zjii0a3nchqs1shkwr-nixos-system-enerbydev-26.11.20261228.c0e0185.drv
+enerbypc	/nix/store/f608zbh8c8f70ll4bki3dgrdb7bdvy7m-nixos-system-enerbypc-26.11.20261228.c0e0185.drv
+enerbyserver	/nix/store/f1069q1jcb0msniy8dagv883irz9ffcj-nixos-system-enerbyserver-26.11.20261228.c0e0185.drv
+enerbyservice	/nix/store/k70zv5bgz4gvl2qwwxjp05q3gllgl6vj-nixos-system-enerbyservice-26.11.20261228.c0e0185.drv
+enerbywork	/nix/store/096ci3kqdpay8nswnp66y2vlbsrx3prc-nixos-system-enerbywork-26.11.20261228.c0e0185.drv

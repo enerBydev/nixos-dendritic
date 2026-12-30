@@ -1,0 +1,64 @@
+{
+  "state": "Auditoria de documentacion del repo NixOS Dendritic (commit f7b79ac, rama docs/audit-crux-oc-2-docs). Hechos verificados por el auditor con herramientas de solo lectura: (1) Los repos GitHub enerBydev/nixos-dendritic (publico), nixos-dendritic-docs-public (publico) y nixos-dendritic-docs-internal (privado) EXISTEN, fueron creados el 2026-12-30T21:05Z y los tres tienen main/dev/qa-staging en f7b79ac; el remoto origin (https) esta configurado y gh autenticado. Sin embargo README lineas 5 y 109-120 y docs/public/ci-cd.md lineas 37-52 titulan 'Publicacion remota (pendiente de credenciales)' y dicen que no hay gh/token/llave y que el repo quedo solo con remoto bare local; pending-and-risks.md lineas 26-30 repite 'pendientes de publicacion'. (2) La API de GitHub devuelve 'Branch not protected' para main y dev; no hay required status checks, ni enforce_admins, ni review. El script configure-branch-protection.sh no se ejecuto: las labels personalizadas (triage, host-change, dependencies, ci, security, release) no existen y los settings del repo son los por defecto (allow_rebase_merge=true, allow_update_branch=false, has_projects=true, has_wiki=true), mientras el script los fijaria en false/true/false/false. README linea 89 y ci-cd.md linea 16 afirman en presente que main y dev estan protegidas con checks nix-validate/pr-policy y enforce_admins. (3) El UUID real de la swap LUKS de la VM enerbydev 24b26d54-32b3-4c03-9cab-6333057d2ba1 aparece en README.md linea 23 y en el submódulo PUBLICO docs/public/storage-hibernation.md lineas 14,42,45 y validation.md linea 15; coincide con el hardware real skip-worktree de /etc/nixos y con la copia privada internal/infrastructure/hardware/enerbydev-full.nix. AGENTS.md regla 8 y SECURITY.md linea 17 dicen no commitear UUIDs reales en el repo publico. El UUID de root LUKS d783b5aa... solo esta en el repo privado. (4) El comando documentado en docs/public/operations.md linea 160 'wt config shell status' NO existe en worktrunk 0.83.0: los subcomandos de 'wt config shell' son init, install, uninstall, show-theme; la ejecucion real devuelve 'unrecognized subcommand status'. Otros comandos wt documentados si existen (wt switch --create, wt config plugins opencode install). (5) Hashes de builds: docs/public/validation.md lineas 16-18 cita rutas /nix/store/awgs...(work), 9pz6...(server), y7jp...(service) que EXISTEN en el store y cuyos deriver son los drvPath actuales (096ci3/f1069q/k70zv5); los logs crudos docs/internal/validation/build-*.log y el README interno lineas 16-18 citan hashes distintos (mff0/ip5/kvr3) que derivan de drvPath anteriores (5whwg/sy517/q57jw). Ambos conjuntos existen en el store; la evidencia cruda commiteada no corresponde a los hashes publicados. (6) La tabla de versiones de docs/public/tools.md lineas 14-24 y 34 fue contrastada con nix eval sobre el nixpkgs lockeado c0e0185: starship 1.28.1, zoxide 0.10.0, fzf 0.75.0, broot 1.61.0, atuin 18.26.0, yazi 26.9.1, carapace 1.8.2, direnv 2.38.2, nix-direnv 3.2.0, opencode 2.3.0, claude-code 2.1.331, git 2.56.1, gh 2.108.0, worktrunk 0.83.0, sublime4 4215, obsidian 1.15.1: TODAS coinciden exactamente. (7) 'nix fmt -- --ci' reproduce '59 archivos, 0 cambios'; la eval de 5 hosts coincide con la evidencia; los pins SHA de acciones coinciden con tags v7.0.1/v5.0.3/v23; el hash del install.sh de Dokploy v0.31.13 coincide exactamente y la URL responde 200; las 27 URLs externas chequeadas responden 200.",
+  "questions": [
+    {
+      "type": "choice",
+      "name": "estado_publicacion_remota",
+      "instructions": "Dados los hechos (repos GitHub ya creados y poblados, origin y gh listos, pero la documentacion los presenta como 'pendientes de credenciales' y solo describe el escenario local/bare), como debe clasificarse la afirmacion documental de que la publicacion remota esta pendiente y no hay credenciales?",
+      "choices": [
+        { "value": "obsoleta_y_contradictoria", "description": "La publicacion ya ocurrio; la afirmacion central es falsa en el estado actual, aunque algunos pasos posteriores (proteccion, secret, release) sigan pendientes." },
+        { "value": "parcialmente_vigente", "description": "La publicacion de repos ya esta hecha, pero la seccion mezcla eso con tareas post-publicacion que si faltan; requiere reescribirse como 'publicado; pendientes de configuracion'." },
+        { "value": "vigente", "description": "La afirmacion sigue siendo correcta porque la publicacion no se ha completado." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "severidad_ramas_sin_proteccion",
+      "instructions": "La documentacion afirma que main y dev estan protegidas (PR obligatorio, checks, enforce_admins, sin force-push) pero la API confirma que no hay ninguna proteccion y el script nunca se ejecuto. Que severidad debe asignarse a esta desviacion docs-vs-realidad en un repo publico unipersonal?",
+      "choices": [
+        { "value": "alta", "description": "La documentacion afirma un control de integridad/seguridad que no existe; cualquier push directo o forzado es posible y el lector confia en una proteccion inexistente." },
+        { "value": "media", "description": "Es un repo unipersonal donde el riesgo de terceros es bajo, pero la falsa sensacion de control y la falta de checks obligatorios justifican severidad media." },
+        { "value": "baja", "description": "Al ser un solo mantenedor, la proteccion de ramas es prescindible y el doc solo describe un estado deseado." },
+        { "value": "info", "description": "No es un problema, solo una nota." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "clasificacion_uuid_publico",
+      "instructions": "Un UUID real de particion LUKS de la VM de desarrollo aparece en el README publico y en la documentacion publica, contradiciendo la regla interna de no publicar UUIDs. Un UUID LUKS por si solo no es la clave de volumen. Como clasificar el hallazgo?",
+      "choices": [
+        { "value": "identificador_hardware_sensible", "description": "No es un secreto criptografico, pero es un identificador estable de disco/topologia real que la propia politica prohibe publicar; severidad baja-media y contradiccion documental." },
+        { "value": "secreto_critico", "description": "El UUID LUKS permite descifrar el disco y debe tratarse como clave privada." },
+        { "value": "dato_no_sensible", "description": "Los UUID de disco son publicos por naturaleza y no hay ningun problema en mostrarlos." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "comando_wt_status_invalido",
+      "instructions": "El comando 'wt config shell status' aparece como instruccion valida en operations.md pero el binario wt 0.83.0 responde 'unrecognized subcommand' y solo ofrece init/install/uninstall/show-theme. Debe reportarse como comando documentado incorrecto (error operativo reproducible).",
+      "criteria": { "true": "El comando documentado falla en la version exacta que el repo fija y documenta; es una instruccion incorrecta que afecta la operacion.", "false": "El comando es valido o existe una forma equivalente documentada en otro lado." }
+    },
+    {
+      "type": "choice",
+      "name": "naturaleza_hashes_build",
+      "instructions": "Los hashes de builds publicados en validation.md existen en el store y corresponden a los drvPath actuales, pero los logs crudos guardados en el repositorio interno muestran hashes distintos de derivaciones previas. Como caracterizar la desviacion?",
+      "choices": [
+        { "value": "inconsistencia_trazabilidad_menor", "description": "Ambos builds son reales y el resultado 'build OK' es verdadero, pero la evidencia cruda commiteada no respalda los hashes publicados; falta adjuntar los logs actuales o anotar el commit de cada evidencia." },
+        { "value": "evidencia_fabricada", "description": "Los hashes publicados son inventados y no corresponden a builds reales." },
+        { "value": "correcto", "description": "No hay problema porque los hashes existan en el store." }
+      ]
+    },
+    {
+      "type": "score",
+      "name": "precision_tabla_versiones",
+      "instructions": "En una escala de 0 a 4 (0=nada precisa, 4=todas las versiones y atributos verificados exactos contra el nixpkgs lockeado), que puntuacion merece la tabla de versiones de tools.md considerando que las 16 versiones principales coincidieron exactamente y los atributos existen?",
+      "levels": [
+        { "label": "Nula" },
+        { "label": "Baja" },
+        { "label": "Media" },
+        { "label": "Alta" },
+        { "label": "Completa" }
+      ]
+    }
+  ]
+}

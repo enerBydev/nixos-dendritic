@@ -1,0 +1,65 @@
+{
+  "state": "Segunda tanda de la auditoria de documentacion del repo NixOS Dendritic (f7b79ac). Hechos verificados: (1) docs/internal/validation/README.md linea 31 dice 'Scores 0-3' y lista ocho scores (cobertura 3.05, pureza 3.19, mantenibilidad 3.16, reproducibilidad 2.81, seguridad 2.69, validacion 2.83, documentacion 1.89, complejidad 3.91). El JSON crudo callC-input.json define esas ocho preguntas como tipo score con 5 levels (0..4, de Nula a Completa) y callC-output.json trae exactamente esos valores; 3.91 supera 3, evidenciando que la escala es 0-4 y el rotulo '0-3' es un error de etiqueta. (2) CHANGELOG.md linea 29 enlaza https://github.com/enerBydev/nixos-dendritic/releases/tag/v0.1.0. El tag v0.1.0 existe y apunta a f7b79ac, pero la API de Releases devuelve [] y /releases/tags/v0.1.0 da 404: no existe objeto GitHub Release (release-please no ha corrido; 0 workflow runs). La URL /releases/tag/v0.1.0 en el navegador responde 200 renderizando la vista del tag, no unas notas de release publicadas. (3) secrets/server/example.yaml contiene CINCO claves planas: example, grafana-admin, forgejo-runner-token, harmonia-cache-key, grafana-secret-key. La tabla de docs/public/secrets.md lineas 46-48 solo documenta cuatro (grafana-admin, grafana-secret-key, forgejo-runner-token, harmonia-cache-key); la clave 'example' (resto de plantilla) no se menciona. Los valores estan cifrados con sops/age y no hay secretos en claro. (4) docs/public/hosts.md linea 64 dice para enerbyservice 'Secretos: secrets/service/ con clave age propia' en presente, pero no existe el directorio secrets/service/ ni ningun archivo (solo secrets/server/example.yaml); lo real es la regla en .sops.yaml y el modulo secrets-sops sin secretos declarados. En cambio hosts.md linea 46 (work) y secrets.md linea 50 lo explican como pendiente. (5) Trazabilidad de fuentes: las 27 URLs externas citadas (wiki.nixos.org Steam/Gaming/PipeWire/COSMIC, 10 opciones mynixos, raw de Home Manager en el rev fijado, keepachangelog, semver, NVIDIA, flathub, Dokploy, dendritic, nix-super-skill) responden 200; el rev nixpkgs c0e0185 y HM aa0a6b1 coinciden con flake.lock; los JSON crudos de classify callA/B/C estan en el repo interno con 14/15/26 preguntas y los scores del README coinciden; los logs de validacion y las pruebas de politica (10/10) estan commiteados. (6) Calidad global: la documentacion es bilingue? no, en espanol; cubre arquitectura, hosts, tools, secretos, CI/CD, operaciones, hibernacion, validacion, runbooks, research y workflows; hay matriz de hosts, comandos verificados, enlaces relativos sin roturas (0 en chequeo), y evidencias. Debilidades: secciones de publicacion obsoletas, proteccion de ramas afirmada pero ausente, UUID publico, un comando wt invalido, desfase de hashes de build, escala mal rotulada, release ausente, y docs de research que referencian archivos 02-07 nunca creados y auditorias historicas sin marca de correccion. (7) Los repos de documentacion: docs-public tiene CODEOWNERS pero su rama main no esta protegida; docs-internal es privado y GitHub devuelve 403 para proteccion de ramas en plan free ('Upgrade to GitHub Pro or make this repository public'), por lo que la recomendacion de ci-cd.md linea 17 de proteger ambos repos no es aplicable al privado sin Pro. (8) El CI de GitHub no tiene ninguna ejecucion (total_count=0) pese a pushes a main/dev/qa que disparan ci.yml; Actions esta habilitado y los workflows aparecen activos.",
+  "questions": [
+    {
+      "type": "choice",
+      "name": "error_escala_scores",
+      "instructions": "El README de validacion interno rotula 'Scores 0-3' pero las preguntas y salidas crudas usan escala 0-4 (5 niveles) y hay un 3.91. Como clasificar esta inconsistencia?",
+      "choices": [
+        { "value": "error_etiqueta_menor", "description": "Los valores y la evidencia son correctos; solo el rotulo de la escala esta mal (deberia decir 0-4 o 5 niveles)." },
+        { "value": "inconsistencia_mayor", "description": "Los scores son invalidos porque la escala declarada no coincide con la usada." },
+        { "value": "correcto", "description": "0-3 es correcto y 3.91 es un error del JSON." }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "estado_enlace_changelog",
+      "instructions": "El CHANGELOG enlaza a la Release v0.1.0; el tag existe pero no hay objeto Release en la API (404) y la URL web renderiza el tag con 200. Como describir el enlace?",
+      "choices": [
+        { "value": "pagina_tag_sin_release", "description": "El enlace no da 404 duro, pero la Release con notas no existe; la afirmacion implicita de release publicada es prematura hasta que release-please o el mantenedor creen la Release." },
+        { "value": "enlace_roto", "description": "El enlace esta completamente roto y devuelve 404." },
+        { "value": "release_existente", "description": "La Release existe y el enlace es plenamente valido." }
+      ]
+    },
+    {
+      "type": "predicate",
+      "name": "clave_example_no_documentada",
+      "instructions": "El archivo cifrado de secretos contiene una clave adicional 'example' que la tabla de secretos no lista. Debe reportarse como una pequena brecha de documentacion/trazabilidad (o resto de plantilla a eliminar).",
+      "criteria": { "true": "Hay una clave real en el archivo que no aparece en la documentacion de secretos; conviene documentarla o eliminarla.", "false": "La clave example esta documentada en algun otro lugar o no forma parte del archivo." }
+    },
+    {
+      "type": "choice",
+      "name": "imprecision_ruta_service",
+      "instructions": "hosts.md linea 64 afirma en presente que enerbyservice tiene 'secrets/service/' con clave propia, pero ese directorio no existe (solo hay regla .sops.yaml y modulo sin secretos). Como clasificar?",
+      "choices": [
+        { "value": "imprecision_de_redaccion", "description": "La clave age del host si existe en .sops.yaml y el modulo esta listo, pero la ruta de secretos aun no; el texto deberia decir 'se añadira en secrets/service/' como en work/secrets.md." },
+        { "value": "error_critico", "description": "Es una afirmacion falsa que compromete la gestion de secretos." },
+        { "value": "correcto", "description": "El directorio existe aunque git no lo muestre." }
+      ]
+    },
+    {
+      "type": "score",
+      "name": "trazabilidad_fuentes",
+      "instructions": "En escala 0-4, que tan trazables y verificables son las fuentes y evidencias de la documentacion (URLs vivas, commits/hashes del flake, JSON crudos de classify, logs de validacion, pins de acciones)?",
+      "levels": [
+        { "label": "Nula" },
+        { "label": "Baja" },
+        { "label": "Media" },
+        { "label": "Alta" },
+        { "label": "Completa" }
+      ]
+    },
+    {
+      "type": "score",
+      "name": "calidad_documentacion_global",
+      "instructions": "En escala 0-4, considerando cobertura, claridad, completitud, mantenibilidad, espanol, ejemplos y las desviaciones encontradas (varias secciones obsoletas de publicacion, proteccion inexistente afirmada, UUID publico, un comando invalido, desfase de evidencia), cual es la calidad global de la documentacion del repositorio?",
+      "levels": [
+        { "label": "Muy baja" },
+        { "label": "Baja" },
+        { "label": "Aceptable" },
+        { "label": "Buena" },
+        { "label": "Excelente" }
+      ]
+    }
+  ]
+}
