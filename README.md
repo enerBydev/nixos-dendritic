@@ -1,0 +1,133 @@
+# NixOS Dendritic — infraestructura multi-host
+
+Configuración **NixOS 26.11** en patrón **Dendritic** (`flake-parts` + `import-tree` + Home Manager embebido) para cinco hosts y un usuario interactivo (`enerby`). Repositorio público: sin secretos en claro, sin claves privadas y con hardware real fuera de git.
+
+> **Estado:** los 5 hosts evalúan (`drvPath`), `nix flake check --no-build` pasa, `nix fmt -- --ci` pasa y el CI local (`./scripts/ci/check.sh`) pasa. La publicación en GitHub y la creación de los repositorios de documentación/submódulos requieren credenciales del propietario (ver [Publicación remota](#publicación-remota)).
+
+## Hosts
+
+| Host | Perfil | DE | Red | Aspectos diferenciales |
+|---|---|---|---|---|
+| `enerbypc` | PC personal: ocio, multimedia, navegador, gaming, compras; sin desarrollo pesado | COSMIC | LAN doméstica | Steam + extest + protontricks, GameMode, Gamescope, OBS, Firefox, Thunderbird, apps multimedia/gaming (HM) |
+| `enerbydev` | Dev Lab híbrido: I+D, diseño, programación, arquitectura e ingeniería IT | COSMIC | LAN / Tailscale | Rust, Node/pnpm/bun/Nuxt/TS/Vue, .NET 10/ASP.NET, Java/Maven/Gradle, Python/uv, C/C++, Docker + libvirt, DB/API, diseño y arquitectura |
+| `enerbywork` | Workstation de producción/cliente: sólo trabajo y productividad IT, ligera, hardened, secretos aislados | COSMIC | LAN / Tailscale estricta (SSH sólo Tailscale, firewall cerrado) | Firefox ESR con políticas, Thunderbird, LibreOffice, KeePassXC, AppArmor + auditd + fail2ban + sysctl, sops-nix work-only. **Sin toolchains** |
+| `enerbyserver` | Servidor interno homelab: monitoreo, NAS, caché binaria, CI local; cero puertos a internet | Headless | LAN (`lan0`) / Tailscale | Prometheus + Grafana + Loki + Alloy, Samba + NFS, Harmonia, Forgejo + forgejo-runner, sops-nix |
+| `enerbyservice` | VPS / edge público: productos, APIs, sitios web; Dokploy + Traefik | Headless | IP pública: firewall 22/80/443 + Tailscale | Docker + bootstrap Dokploy v0.31.13, guard raw para puerto 3000, AppArmor + auditd + fail2ban + sysctl, sops-nix |
+
+**Usuario:** un solo `enerby` (UID 1000) en los cinco hosts; root y usuarios de servicio los gestiona NixOS. No se crean usuarios humanos por host: el aislamiento real es por máquina, secretos sops por host y firewall. Decisión `classify`: `unico_enerby` 1.00.
+
+**Herramientas comunes a los 5 hosts** (Home Manager): zsh (autosuggestions, syntax-highlighting, historial), starship, zoxide, fzf, broot, atuin, yazi, carapace, direnv + nix-direnv, opencode, claude-code, git. **GUI sólo en los 3 COSMIC**: `sublime4` y `obsidian` (unfree, vía `gui-apps`). `claude-code` es unfree → `allowUnfree = true` común.
+
+**Bienvenida SSH dinámica:** cada host genera un paquete `ssh-welcome` con su perfil/rol/red; `zsh` lo ejecuta sólo si `$SSH_CONNECTION` está definido y con guard `SSH_WELCOME_SHOWN`. Ver [docs/public/tools.md](docs/public/tools.md).
+
+## Arquitectura Dendritic
+
+```text
+flake.nix
+  └─ flake-parts.lib.mkFlake { inherit inputs; } (import-tree ./modules)
+       ├─ options.nix          dendritic.{userName,userDescription,sshAuthorizedKeys,hosts}
+       ├─ systems.nix          flake-parts.flakeModules.modules + systems=[x86_64-linux]
+       ├─ hosts.nix            dendritic.hosts -> flake.nixosConfigurations
+       ├─ hosts/<host>.nix     composición del host, hardware, bienvenida SSH
+       ├─ aspects/*.nix        flake.modules.nixos.<aspecto>
+       ├─ aspects/home/*.nix   flake.modules.homeManager.<aspecto>
+       ├─ _hardware/*.nix      hardware por host (ignorado por import-tree)
+       ├─ _lib/                mk-ssh-welcome.nix
+       └─ dev/                 formatter.nix, devshell.nix
+```
+
+- Cada archivo bajo `modules/` (salvo `/_`) es un módulo de flake-parts auto-importado; un archivo = una característica.
+- Los hosts componen aspectos **por nombre** (`imports = with config.flake.modules.nixos; [ ... ];`).
+- Sin `specialArgs`: valores compartidos vía `options.dendritic.*` y `let` bindings.
+- Importar un aspecto = habilitar la característica; sin `mkEnableOption` en aspectos.
+- `hardware.nix` real no se publica: plantillas genéricas en `modules/_hardware/` y script `scripts/use-local-hardware.sh` para usar hardware real localmente con `git update-index --skip-worktree`.
+- Secretos con `sops-nix` + `age` por host en `secrets/<host>/`; claves privadas fuera del repo (`/var/lib/sops-nix/key.txt`). Ver [docs/public/secrets.md](docs/public/secrets.md).
+
+## Inicio rápido
+
+```bash
+git clone git@github.com:enerBydev/nixos-dendritic.git   # o HTTPS
+cd nixos-dendritic
+nix develop
+./scripts/ci/check.sh
+```
+
+Evaluar/construir:
+
+```bash
+for h in enerbypc enerbydev enerbywork enerbyserver enerbyservice; do
+  nix eval --raw ".#nixosConfigurations.$h.config.system.build.toplevel.drvPath"
+  echo
+done
+sudo nixos-rebuild build --flake .#enerbydev
+```
+
+### Hardware local
+
+```bash
+sudo nixos-generate-config --show-hardware-config > /tmp/hardware.nix
+# Revisar y fusionar boot/LUKS si aplica; luego:
+./scripts/use-local-hardware.sh enerbydev /tmp/hardware.nix
+```
+
+`use-local-hardware.sh` copia el archivo a `modules/_hardware/<host>.nix` y marca `skip-worktree` para que el commit público siga teniendo la plantilla. En el repo actual, `enerbydev` ya usa localmente el hardware real de la VM QEMU/LUKS/Btrfs (no está en el commit).
+
+## Ramas, CI/CD y versionado
+
+```text
+feature/*, fix/*, docs/*, ci/*, test/*, chore/* ──PR──▶ dev
+dev ──PR──▶ qa/staging (QA temporal) ──PR──▶ main (estable)
+hotfix/* ──PR──▶ main ──back-merge──▶ dev
+release-please--branches--main* ──PR──▶ main
+```
+
+- `main` y `dev` protegidas: PR, checks `nix-validate`/`pr-policy`, conversaciones resueltas, sin force-push/borrado, sin rebase merge; `qa/staging` temporal (PR sólo desde `dev`).
+- Workflows: `ci.yml` (Nix + treefmt + flake check + eval 5 hosts + gitleaks + actionlint + yamllint + shellcheck), `pr-policy.yml` (topología + Conventional Commits), `release-please.yml`, `sync-main-to-dev.yml`; `dependabot.yml` para GitHub Actions.
+- Versionado: `release-please` (`release-type: simple`, tags `vX.Y.Z`, `CHANGELOG.md`), versión inicial `0.1.0`.
+- Issues/PRs: plantillas en `.github/ISSUE_TEMPLATE/` (bug, feature, host-change, seguridad), `PULL_REQUEST_TEMPLATE.md`, `CODEOWNERS`, `CONTRIBUTING.md`, `SECURITY.md`, labels vía `scripts/github/configure-branch-protection.sh`.
+- Validación local = CI: `nix develop --command ./scripts/ci/check.sh`.
+
+## Documentación (submódulos)
+
+- **`docs/public`** — submódulo público (`enerBydev/nixos-dendritic-docs-public`): arquitectura, hosts, herramientas, secretos, CI/CD, operación.
+- **`docs/internal`** — submódulo privado (`enerBydev/nixos-dendritic-docs-internal`): decisiones `classify`, investigación, hardware real y runbooks internos. **El CI público no lo clona**; no es necesario para evaluar Nix.
+- `AGENTS.md` — reglas para agentes; `nix-super-skill` (MIT) vendoreada en `.opencode/skills/nix-super-skill/` y `.opencode/skill/nix-super-skill/`.
+
+Clonar con documentación:
+
+```bash
+git clone --recurse-submodules git@github.com:enerBydev/nixos-dendritic.git
+# o solo el submódulo público:
+git submodule update --init docs/public
+```
+
+## Publicación remota (pendiente de credenciales)
+
+No hay `gh`, token ni llave SSH cargada en la sesión de construcción, por lo que el repositorio quedó **completamente configurado en local** con un remoto bare de prueba (`/home/enerby/git/nixos-dendritic.git`) y repos bare para los submódulos. Para publicar:
+
+1. Crear en GitHub: `enerBydev/nixos-dendritic` (público), `enerBydev/nixos-dendritic-docs-public` (público), `enerBydev/nixos-dendritic-docs-internal` (privado).
+2. En `/etc/nixos`:
+   ```bash
+   git remote add origin git@github.com:enerBydev/nixos-dendritic.git
+   git push -u origin main dev qa/staging --tags
+   ```
+3. `gh auth login` y `./scripts/github/configure-branch-protection.sh enerBydev/nixos-dendritic`.
+4. Verificar Actions, Issues, Security Advisories y protección de `main`/`dev`.
+
+## Decisiones clave (`classify`)
+
+Llamadas reales a `tools.classify` (OpenCode 2.6.7, modelo `opencode/jev-1.13-free`); detalle crudo en `docs/internal/decisions/classify/`.
+
+- Usuario único `enerby`: 1.00; COSMIC en 3 desktops y headless en server/service: 0.56 vs 0.41 GNOME (baja confianza, validado con módulos nativos COSMIC 1.12.0); CLI/IA/zsh en 5 hosts y GUI sólo en desktops: 0.81 vs 0.07 literal; host actual = `enerbydev` con hardware real: 0.97; placeholders públicos de hardware: 0.53 vs 0.45 interno (resuelto con skip-worktree); secretos `sops-nix` por host: 0.95; `zsh-welcome` script + hook zsh: 0.97; ramas `main`/`dev`/`qa/staging`: 1.00; submódulos con URLs GitHub + override local: 0.97; CI local Forgejo + forgejo-runner: 0.94; caché Harmonia: 1.00; NAS Samba + NFS: 0.59 vs Samba solo 0.32 (se implementaron ambos); Dokploy bootstrap systemd + Traefik de Dokploy: 1.00/0.98; hardening work estándar razonable: 0.99; enerbywork sin toolchains: 0.97; Docker+libvirt en dev: 0.46 vs Podman rootless 0.44 (se eligió Docker+libvirt por compatibilidad); `release-please`: 0.47 vs alternativas; repo `nixos-dendritic`: 0.84.
+
+### Fuentes principales
+
+`wiki.nixos.org` (COSMIC, Flake Parts, NixOS modules, Flakes, Home Manager, Disko, Agenix), `mynixos.com` (opciones de paquetes y flakes), `nixos.wiki` (wiki legada vía Wayback/indexado; `wiki.nixos.com` no resuelve en DNS), documentación oficial de flake-parts, import-tree, Home Manager, treefmt-nix, sops-nix, Dokploy, Grafana, Prometheus, Loki, Alloy, Forgejo, Harmonia, Samba, NFS y NixOS/nixpkgs 26.11 (`c0e0185d28c3e3e945c9a937dc59cc1f7ea5c684`). El detalle está en `docs/internal/research/` y `docs/public/`.
+
+## Limitaciones conocidas
+
+- La VM actual ejecuta la generación anterior; **no se hizo switch** a la nueva configuración multi-host en esta sesión (se validó evaluación de los 5 hosts, flake check y CI local). El `switch` a `enerbydev` con COSMIC requiere ventana de mantenimiento.
+- Las plantillas de hardware de 4 hosts son genéricas; requieren `nixos-generate-config` en cada máquina.
+- Los secretos de ejemplo son **dummies**; rotar antes de producción, registrar runner de Forgejo, crear admin y desplegar claves age privadas.
+- Dokploy es híbrido (bootstrap declarado + gestión imperativa de apps/Traefik); su panel 3000 queda restringido a Tailscale/loopback por regla raw y debe deshabilitarse tras configurar dominio.
+- `nix flake check` emite `warning: unknown flake output 'modules'` (esperado por `flake-parts.flakeModules.modules`).

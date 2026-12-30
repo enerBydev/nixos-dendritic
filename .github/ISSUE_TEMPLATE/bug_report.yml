@@ -1,0 +1,57 @@
+name: Bug / fallo de configuración
+description: Reportar un fallo reproducible en un host, aspecto o script
+title: "fix(<host>): "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar. **No incluyas secretos, tokens, claves privadas ni UUIDs reales**; usa `sops` o datos redactados.
+  - type: dropdown
+    id: host
+    attributes:
+      label: Host afectado
+      options:
+        - enerbypc
+        - enerbydev
+        - enerbywork
+        - enerbyserver
+        - enerbyservice
+        - repo / CI / docs
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción del fallo
+      description: ¿Qué esperabas y qué ocurrió?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. nix eval --raw .#nixosConfigurations.enerbydev.config.system.build.toplevel.drvPath
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs relevantes (redactados)
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Generación / commit / versión
+      placeholder: "v0.1.0 / git rev-parse HEAD / nixos-version"
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Comprobaciones
+      options:
+        - label: He eliminado secretos y datos sensibles del reporte
+          required: true
+        - label: He comprobado que el fallo ocurre en la rama actual de dev/main
+          required: false

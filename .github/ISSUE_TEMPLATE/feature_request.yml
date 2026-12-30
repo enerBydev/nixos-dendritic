@@ -1,0 +1,48 @@
+name: Propuesta de característica
+description: Proponer una nueva toolchain, aspecto, host o mejora del repo
+title: "feat(<scope>): "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema u objetivo
+      description: ¿Qué necesidad cubre y a qué host(es) aplica?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta técnica
+      description: Aspectos Dendritic, paquetes/opciones NixOS o HM exactos, fuentes oficiales y alternativas evaluadas.
+    validations:
+      required: true
+  - type: dropdown
+    id: hosts
+    attributes:
+      label: Hosts donde aplica
+      multiple: true
+      options:
+        - enerbypc
+        - enerbydev
+        - enerbywork
+        - enerbyserver
+        - enerbyservice
+        - todos (CLI/IA/zsh)
+        - repo / CI / docs
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Riesgos, coste de cierre y seguridad
+      description: Licencias unfree, superficie de ataque, secretos, impacto en headless, etc.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Criterios
+      options:
+        - label: La propuesta respeta el patrón Dendritic (un archivo = una característica, sin specialArgs)
+          required: true
+        - label: No incluye secretos ni claves privadas
+          required: true

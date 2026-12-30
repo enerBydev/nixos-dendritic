@@ -1,0 +1,59 @@
+{ config, ... }:
+let
+  inherit (config.dendritic) userName;
+in
+{
+  flake.modules.nixos.server-nas = { pkgs, ... }: {
+    systemd.tmpfiles.rules = [
+      "d /srv/nas 0775 ${userName} users -"
+      "d /srv/nas/shared 0775 ${userName} users -"
+    ];
+
+    services.samba = {
+      enable = true;
+      openFirewall = false;
+      settings = {
+        global = {
+          workgroup = "WORKGROUP";
+          "server string" = "energyserver NAS";
+          "map to guest" = "Never";
+          "server min protocol" = "SMB2_10";
+          "smb encrypt" = "desired";
+        };
+        nas = {
+          path = "/srv/nas";
+          browseable = "yes";
+          "read only" = "no";
+          "valid users" = userName;
+          "create mask" = "0664";
+          "directory mask" = "0775";
+        };
+      };
+    };
+
+    services.nfs.server = {
+      enable = true;
+      mountdPort = 20048;
+      lockdPort = 32769;
+      statdPort = 32765;
+      exports = {
+        "/srv/nas" = {
+          # Ajustar a la subred LAN real del homelab.
+          "192.168.0.0/16" = [
+            "rw"
+            "sync"
+            "no_subtree_check"
+            "all_squash"
+            "anonuid=1000"
+            "anongid=100"
+          ];
+        };
+      };
+    };
+
+    environment.systemPackages = with pkgs; [
+      restic
+      borgbackup
+    ];
+  };
+}

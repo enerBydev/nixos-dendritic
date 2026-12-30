@@ -1,0 +1,40 @@
+name: Cambio de host / perfil
+description: Solicitar un cambio de software, red, seguridad o hardware en un host
+title: "feat(<host>): "
+labels: ["host-change"]
+body:
+  - type: dropdown
+    id: host
+    attributes:
+      label: Host
+      options:
+        - enerbypc
+        - enerbydev
+        - enerbywork
+        - enerbyserver
+        - enerbyservice
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Cambio solicitado
+      description: Lista de paquetes, opciones o aspectos a añadir/quitar y motivo.
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validación prevista
+      description: Comandos ejecutados o pendientes (eval, flake check, build, dry-build, prueba en VM).
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Seguridad
+      options:
+        - label: El cambio no requiere abrir puertos a internet
+          required: false
+        - label: El cambio no afecta secretos ni claves de sops-nix
+          required: false
+        - label: He revisado que no se añaden apps GUI a hosts headless
+          required: true

@@ -1,0 +1,18 @@
+keys:
+  - &work age16ewyneyjclqd4wa9szru9xdl0g7v35dsphqsf8z6gdwte4w903vqxq3r3w
+  - &server age1lfwtvvpawvlqx3xww7lj4tdgu477nlr3y7umgzq0luluxck2yy0swnkapm
+  - &service age1x5dpmr9k4yn3uckvj7v3nwusu7zet0xvw4c3vw5vpqzc7586cf6spcmlf8
+
+creation_rules:
+  - path_regex: ^secrets/work/.*\.yaml$
+    key_groups:
+      - age:
+          - *work
+  - path_regex: ^secrets/server/.*\.yaml$
+    key_groups:
+      - age:
+          - *server
+  - path_regex: ^secrets/service/.*\.yaml$
+    key_groups:
+      - age:
+          - *service

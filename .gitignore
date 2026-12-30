@@ -1,0 +1,41 @@
+# Build / evaluation artifacts
+/result
+/result-*
+result
+
+# Local secrets and keys — NEVER commit these
+.env
+.env.*
+*.age
+!secrets/*.age
+/keys/
+/secrets/*.dec.yaml
+/secrets/*.dec.json
+/secrets/*.dec.env
+/hardware.local.nix
+/_local/
+*.pem
+*.key
+id_ed25519
+id_ed25519.pub
+
+# Nix / direnv caches
+.direnv/
+.cache/
+.dave/
+node_modules/
+__pycache__/
+*.pyc
+
+# Editor / OS noise
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+*~
+
+# Local tooling state
+/.opencode/cache/
+/.opencode/storage/
+/.opencode/state/

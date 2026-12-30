@@ -1,0 +1,10 @@
+* @enerBydev
+
+# Submódulos de documentación
+/docs/public @enerBydev
+/docs/internal @enerBydev
+
+# CI/CD y seguridad
+/.github/ @enerBydev
+/secrets/ @enerBydev
+/.sops.yaml @enerBydev

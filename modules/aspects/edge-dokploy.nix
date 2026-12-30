@@ -1,0 +1,85 @@
+_: {
+  flake.modules.nixos.edge-dokploy =
+    { pkgs, ... }:
+    let
+      dokployInstaller = pkgs.fetchurl {
+        url = "https://github.com/Dokploy/dokploy/releases/download/v0.31.13/install.sh";
+        hash = "sha256-LhVwn32AmOdfMqUp+S3gQ1HwQisyNVYOXMejI6wUeq0=";
+      };
+    in
+    {
+      virtualisation.docker.enable = true;
+      networking.firewall.checkReversePath = "loose";
+
+      systemd.services.dokploy-bootstrap = {
+        description = "Bootstrap idempotente de Dokploy v0.31.13 (Docker Swarm + panel + Traefik)";
+        wantedBy = [ "multi-user.target" ];
+        wants = [ "network-online.target" ];
+        after = [
+          "docker.service"
+          "network-online.target"
+        ];
+        requires = [ "docker.service" ];
+        path = with pkgs; [
+          bash
+          coreutils
+          curl
+          openssl
+          iproute2
+          gawk
+          gnugrep
+          gnused
+          docker
+          systemd
+          procps
+          findutils
+          which
+          hostname
+        ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          TimeoutStartSec = "15min";
+        };
+        script = ''
+          set -eu
+          if ${pkgs.docker}/bin/docker service inspect dokploy >/dev/null 2>&1; then
+            echo "Dokploy ya está instalado; no se ejecuta el bootstrap."
+            exit 0
+          fi
+          echo "Ejecutando instalador oficial Dokploy v0.31.13 (hash verificado)..."
+          ${pkgs.bash}/bin/bash ${dokployInstaller}
+        '';
+      };
+
+      # Docker publica el panel en 3000 con mode=host y puede saltarse el firewall
+      # de NixOS; esta regla raw lo restringe a Tailscale y loopback. Para el setup
+      # inicial usar la IP de Tailscale o un túnel SSH; tras configurar el dominio,
+      # deshabilitar el puerto 3000 en Dokploy.
+      systemd.services.dokploy-firewall-guard = {
+        description = "Restringe el puerto 3000 de Dokploy a Tailscale/loopback";
+        wantedBy = [ "multi-user.target" ];
+        after = [
+          "docker.service"
+          "firewall.service"
+        ];
+        wants = [ "docker.service" ];
+        path = [
+          pkgs.iptables
+          pkgs.iproute2
+        ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          if ! iptables -t raw -C PREROUTING -p tcp --dport 3000 ! -i tailscale0 ! -i lo -j DROP 2>/dev/null; then
+            iptables -t raw -I PREROUTING -p tcp --dport 3000 ! -i tailscale0 ! -i lo -j DROP
+          fi
+          if ! ip6tables -t raw -C PREROUTING -p tcp --dport 3000 ! -i tailscale0 ! -i lo -j DROP 2>/dev/null; then
+            ip6tables -t raw -I PREROUTING -p tcp --dport 3000 ! -i tailscale0 ! -i lo -j DROP
+          fi
+        '';
+      };
+    };
+}
