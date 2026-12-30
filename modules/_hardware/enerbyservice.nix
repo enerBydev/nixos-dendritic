@@ -1,6 +1,6 @@
 # PLANTILLA de hardware para enerbyservice (VPS).
 # Reemplazar al provisionar con:
-#   nixos-generate-config --show-hardware-config > modules/_hardware/en erbyservice.nix
+#   nixos-generate-config --show-hardware-config > modules/_hardware/enerbyservice.nix
 # Se asume BIOS/GRUB + ext4 por compatibilidad con VPS; ajustar al proveedor.
 { lib, ... }:
 {

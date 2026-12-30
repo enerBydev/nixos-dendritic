@@ -1,8 +1,10 @@
 _: {
   flake.modules.homeManager.ai-agents = { pkgs, ... }: {
-    home.packages = [
-      pkgs.opencode
-      pkgs.claude-code
-    ];
+    programs.claude-code = {
+      enable = true;
+      package = pkgs.claude-code;
+    };
+
+    home.packages = [ pkgs.opencode ];
   };
 }

@@ -8,6 +8,8 @@ let
     ]
     ++ (with config.flake.modules.nixos; [
       base
+      filesystem-btrfs
+      power-hibernation
       network-manager
       desktop-cosmic
       audio-pipewire
@@ -16,6 +18,7 @@ let
       printing
       openssh
       gaming-steam
+      gaming-geforcenow
       multimedia-obs
       user-enerby
     ]);

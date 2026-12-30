@@ -8,15 +8,19 @@ Configuración **NixOS 26.11** en patrón **Dendritic** (`flake-parts` + `import
 
 | Host | Perfil | DE | Red | Aspectos diferenciales |
 |---|---|---|---|---|
-| `enerbypc` | PC personal: ocio, multimedia, navegador, gaming, compras; sin desarrollo pesado | COSMIC | LAN doméstica | Steam + extest + protontricks, GameMode, Gamescope, OBS, Firefox, Thunderbird, apps multimedia/gaming (HM) |
-| `enerbydev` | Dev Lab híbrido: I+D, diseño, programación, arquitectura e ingeniería IT | COSMIC | LAN / Tailscale | Rust, Node/pnpm/bun/Nuxt/TS/Vue, .NET 10/ASP.NET, Java/Maven/Gradle, Python/uv, C/C++, Docker + libvirt, DB/API, diseño y arquitectura |
-| `enerbywork` | Workstation de producción/cliente: sólo trabajo y productividad IT, ligera, hardened, secretos aislados | COSMIC | LAN / Tailscale estricta (SSH sólo Tailscale, firewall cerrado) | Firefox ESR con políticas, Thunderbird, LibreOffice, KeePassXC, AppArmor + auditd + fail2ban + sysctl, sops-nix work-only. **Sin toolchains** |
-| `enerbyserver` | Servidor interno homelab: monitoreo, NAS, caché binaria, CI local; cero puertos a internet | Headless | LAN (`lan0`) / Tailscale | Prometheus + Grafana + Loki + Alloy, Samba + NFS, Harmonia, Forgejo + forgejo-runner, sops-nix |
-| `enerbyservice` | VPS / edge público: productos, APIs, sitios web; Dokploy + Traefik | Headless | IP pública: firewall 22/80/443 + Tailscale | Docker + bootstrap Dokploy v0.31.13, guard raw para puerto 3000, AppArmor + auditd + fail2ban + sysctl, sops-nix |
+| `enerbypc` | PC personal: ocio, multimedia, navegador, gaming, compras; sin desarrollo pesado | COSMIC | LAN doméstica | Steam + extest + protontricks, GameMode, Gamescope, **GeForceNOW (Flatpak oficial vía `nix-flatpak`)**, OBS, Firefox, Thunderbird, apps multimedia/gaming (HM); Btrfs + swap + hibernación |
+| `enerbydev` | Dev Lab híbrido: I+D, diseño, programación, arquitectura e ingeniería IT | COSMIC | LAN / Tailscale | Rust, Node/pnpm/bun/Nuxt/TS/Vue, .NET 10/ASP.NET, Java/Maven/Gradle, Python/uv, C/C++, Docker + libvirt, DB/API, diseño y arquitectura; **git + `gh` + worktrunk (`wt`)** con integración Claude Code; Btrfs + swap + hibernación |
+| `enerbywork` | Workstation de producción/cliente: sólo trabajo y productividad IT, ligera, hardened, secretos aislados | COSMIC | LAN / Tailscale estricta (SSH sólo Tailscale, firewall cerrado) | Firefox ESR con políticas, Thunderbird, LibreOffice, KeePassXC, AppArmor + auditd + fail2ban + sysctl, sops-nix work-only. **Sin toolchains**; Btrfs + swap + hibernación |
+| `enerbyserver` | Servidor interno homelab: monitoreo, NAS, caché binaria, CI local; cero puertos a internet | Headless | LAN (`lan0`) / Tailscale | Prometheus + Grafana + Loki + Alloy, Samba + NFS, Harmonia, Forgejo + forgejo-runner, sops-nix; Btrfs + swap LUKS + hibernación opcional |
+| `enerbyservice` | VPS / edge público: productos, APIs, sitios web; Dokploy + Traefik | Headless | IP pública: firewall 22/80/443 + Tailscale | Docker + bootstrap Dokploy v0.31.13, guard raw para puerto 3000, AppArmor + auditd + fail2ban + sysctl, sops-nix; plantilla ext4 sin hibernación (VPS) |
 
 **Usuario:** un solo `enerby` (UID 1000) en los cinco hosts; root y usuarios de servicio los gestiona NixOS. No se crean usuarios humanos por host: el aislamiento real es por máquina, secretos sops por host y firewall. Decisión `classify`: `unico_enerby` 1.00.
 
-**Herramientas comunes a los 5 hosts** (Home Manager): zsh (autosuggestions, syntax-highlighting, historial), starship, zoxide, fzf, broot, atuin, yazi, carapace, direnv + nix-direnv, opencode, claude-code, git. **GUI sólo en los 3 COSMIC**: `sublime4` y `obsidian` (unfree, vía `gui-apps`). `claude-code` es unfree → `allowUnfree = true` común.
+**Herramientas comunes a los 5 hosts** (Home Manager): zsh (autosuggestions, syntax-highlighting, historial), starship, zoxide, fzf, broot, atuin, yazi, carapace, direnv + nix-direnv, opencode, claude-code (`programs.claude-code.enable`), git. **GUI sólo en los 3 COSMIC**: `sublime4` y `obsidian` (unfree, vía `gui-apps`). `claude-code` es unfree → `allowUnfree = true` común. **Solo en `enerbydev`**: `gh` vía `programs.gh.enable` (GitHub con credential helper) y **worktrunk (`wt`)** vía `programs.worktrunk.enable` 0.83.0 con integración zsh y Claude Code (`claudeCodeIntegration.enable = true`: hooks de worktree, actividad, statusline y skill `/wt-switch-create`).
+
+**Git**: `user-base.nix` declara `programs.git.settings` con `user.name = "Rene Mendoza"`, `user.email = "admin@enerby.dev"` e `init.defaultBranch = "main"` (se escribe en `~/.config/git/config`). El repo `/etc/nixos` conserva además su configuración local en `.git/config` (`user.name`, `user.email`, `commit.gpgsign=false`, remotos y submódulos), que tiene prioridad en ese repo.
+
+**Almacenamiento/hibernación**: aspectos `filesystem-btrfs` (`services.btrfs.autoScrub` mensual) y `power-hibernation` (exige `boot.resumeDevice`); las plantillas de `enerbypc`, `enerbydev`, `enerbywork` y `enerbyserver` usan Btrfs + swap LUKS + `boot.resumeDevice`, y la VM real `enerbydev` tiene `boot.resumeDevice = "/dev/mapper/luks-24b26d54-32b3-4c03-9cab-6333057d2ba1"`. Ver [docs/public/storage-hibernation.md](docs/public/storage-hibernation.md).
 
 **Bienvenida SSH dinámica:** cada host genera un paquete `ssh-welcome` con su perfil/rol/red; `zsh` lo ejecuta sólo si `$SSH_CONNECTION` está definido y con guard `SSH_WELCOME_SHOWN`. Ver [docs/public/tools.md](docs/public/tools.md).
 
@@ -41,6 +45,7 @@ flake.nix
 - Sin `specialArgs`: valores compartidos vía `options.dendritic.*` y `let` bindings.
 - Importar un aspecto = habilitar la característica; sin `mkEnableOption` en aspectos.
 - `hardware.nix` real no se publica: plantillas genéricas en `modules/_hardware/` y script `scripts/use-local-hardware.sh` para usar hardware real localmente con `git update-index --skip-worktree`.
+- Inputs del flake: `nixpkgs`, `flake-parts`, `import-tree`, `home-manager`, `treefmt-nix`, `sops-nix` y `nix-flatpak` (Flatpak declarativo para GeForceNOW en `enerbypc`).
 - Secretos con `sops-nix` + `age` por host en `secrets/<host>/`; claves privadas fuera del repo (`/var/lib/sops-nix/key.txt`). Ver [docs/public/secrets.md](docs/public/secrets.md).
 
 ## Inicio rápido
@@ -89,7 +94,7 @@ release-please--branches--main* ──PR──▶ main
 
 ## Documentación (submódulos)
 
-- **`docs/public`** — submódulo público (`enerBydev/nixos-dendritic-docs-public`): arquitectura, hosts, herramientas, secretos, CI/CD, operación.
+- **`docs/public`** — submódulo público (`enerBydev/nixos-dendritic-docs-public`): arquitectura, hosts, herramientas, secretos, CI/CD, operación y almacenamiento/hibernación.
 - **`docs/internal`** — submódulo privado (`enerBydev/nixos-dendritic-docs-internal`): decisiones `classify`, investigación, hardware real y runbooks internos. **El CI público no lo clona**; no es necesario para evaluar Nix.
 - `AGENTS.md` — reglas para agentes; `nix-super-skill` (MIT) vendoreada en `.opencode/skills/nix-super-skill/` y `.opencode/skill/nix-super-skill/`.
 

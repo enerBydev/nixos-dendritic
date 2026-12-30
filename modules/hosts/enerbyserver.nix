@@ -7,6 +7,8 @@ let
     ]
     ++ (with config.flake.modules.nixos; [
       base
+      filesystem-btrfs
+      power-hibernation
       tailscale
       openssh
       server-monitoring
