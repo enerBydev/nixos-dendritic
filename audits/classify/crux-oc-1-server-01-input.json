@@ -1,0 +1,281 @@
+{
+  "state": "Auditoria de seguridad/configuracion del repositorio publico NixOS 26.11 'nixos-dendritic' (patron Dendritic/flake-parts/import-tree), worktree docs/audit-crux-oc-1-server, commit f7b79ac. Alcance: enerbywork (workstation COSMIC), enerbyserver (homelab headless) y enerbyservice (VPS edge), con revision transversal de los 5 hosts. Hechos verificados con nix eval (drvPath de los 3 hosts OK; nix flake check --no-build OK), scripts de firewall generados y codigo de nixpkgs c0e0185. 1) lan0: modules/hosts/enerbyserver.nix:29-35 define firewall global vacio y solo interfaces.lan0.allowedTCPPorts=[22]; server-monitoring.nix:32, server-nas.nix:60/69, server-ci.nix:63, server-cache.nix:19 añaden 3001/9090, 139/445/111/2049/20048/32765/32769, 3000 y 5000 en lan0. Evaluacion: networking.interfaces={} (no existe lan0 ni hay rename/udev en el repo); el firewall-start generado (/nix/store/2jrpmz.../firewall-start lineas 78-102) pone TODAS esas reglas con '-i lan0'; la interfaz real por DHCP (eth0/enp*) cae en la cadena default sin puertos: ni SSH 22 es alcanzable por LAN. tailscale0 es trusted (tailscale.nix:7). No hay authKey de Tailscale: el primer 'tailscale up' es interactivo. Runbook reconoce 'ajustar lan0' pero operations.md:71 y hosts.md:55 presentan los puertos como abiertos. 2) enerbyserver NO importa hardening-common: eval fail2ban=false, apparmor=false, auditd=false, sin sysctl de hardening (solo forwarding de Docker); work y service si (true). 3) server-ci.nix activa Docker y forgejo-runner con runtimes docker=true y host=true, labels docker:docker://node:24-bookworm y host:host; el runner pertenece al grupo docker (root equivalente); Docker publica puertos por DNAT/FORWARD y el firewall INPUT no los filtra; checkReversePath=loose. 4) Secretos: .sops.yaml con 3 claves age publicas; secrets/server/example.yaml esta realmente cifrado (sops 3.13.3). Descifrado de metadatos con la clave local enerbyserver.age (sin imprimir valores): grafana-admin longitud 32 y != 'admin'; grafana-secret-key 64 caracteres; harmonia-cache-key con formato nombre:base64, nombre enerbyserver-cache-1, coincide byte a byte con /home/enerby/nixos-secrets/enerbyserver-cache-1.secret y la publica coincide con docs; forgejo-runner-token es exactamente el placeholder documentado. Las 3 claves age privadas viven en /home/enerby/nixos-secrets (0700/0600, propietario enerby) en el host de desarrollo online, no en 'resguardo offline' como dice secrets.md:20. 5) enerbywork: hardening-workstation fija listas vacias, pero el firewall generado acepta UDP 5353 global (linea 84) porque desktop-cosmic habilita avahi por mkDefault y avahi.openFirewall default=true; docs afirman 'sin puertos abiertos'. 6) Edge: hardening-common fija net.ipv4.conf.all/default.rp_filter=1 (estricto) y checkReversePath='loose' en edge-dokploy/server-ci; el modulo firewall crea cadena mangle nixos-fw-rpfilter con --loose, pero el sysctl estricto permanece (eval=1); el default de nixpkgs para checkReversePath ya es loose. 7) Dokploy v0.31.13: hash del install.sh verificado por descarga directa: SRI sha256-LhVwn32AmOdfMqUp+S3gQ1HwQisyNVYOXMejI6wUeq0= coincide; ultima release v0.32.1 (2026-12-28). El instalador oficial no trae set -e, detecta Docker existente (NixOS 29.10.2 vs pin 28.5.0 y omite get.docker.com), hace 'docker swarm init' con IP privada auto-detectada (no excluye tailscale0 pero el filtro RFC1918 excluye 100.64/10), publica 3000 mode=host y 80/443 tcp+udp; intenta escribir /etc/systemd/system/dokploy-traefik.{service,timer}, ruta que en NixOS es symlink de solo lectura a /etc/static (la escritura falla; el step lo trata como warning no fatal). dokploy-firewall-guard inserta regla raw PREROUTING para 3000 solo desde tailscale0/lo en v4/v6, pero corre After=docker.service (ventana de carrera en el arranque), no tiene Restart ni vigilancia, y no cubre otros puertos publicados. 8) NFS exporta /srv/nas a 192.168.0.0/16 rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=100 (eval de exports); Samba SMB2_10, smb encrypt=desired, map to guest Never, sin usuario Samba creado (pendiente smbpasswd). 9) Grafana 13.3.4 con declarativePlugins [prometheus,loki] existentes, provision datasources Prometheus/Loki con access proxy, admin con $__file, allow_sign_up=false; Alloy 1.22.1 ExecStart usa /etc/alloy y el build previo ejecuto alloy-config-checked (alloy validate) con exito; Loki 3.7.10 escucha 0.0.0.0:3100 sin auth (no incluido en la matriz de puertos de operations.md:71); Prometheus 3.16 escucha 0.0.0.0:9090; node exporter 127.0.0.1:9100; Harmonia 3.3.0 0.0.0.0:5000; Forgejo 15.0.15 en 3000 con DISABLE_REGISTRATION e INSTALL_LOCK=true y sin admin declarado (operations.md da el comando CLI); forgejo-runner 13.3.0 con secrets...token_url mapeado a LoadCredential y token_url file:$CREDENTIALS_DIRECTORY (patron oficial). 10) Usuario enerby UID1000 con hashedPassword=null, root sin hash, security.sudo.wheelNeedsPassword=true, mutableUsers=true: en despliegue limpio el sudo requiere password no declarado. 11) SSH: PasswordAuthentication=false, PermitRootLogin=no, AllowUsers=[enerby], MaxAuthTries=3; edge expone 22 a internet con fail2ban sshd (banaction iptables-multiport, maxretry 3, bantime 10m). 12) CI: acciones pineadas por SHA, permisos contents:read, gitleaks sin hallazgos; check.sh evalua 5 hosts. Los 3 hosts foco construyen/evaluan; el servidor tiene build previo exitoso en docs/internal/validation.",
+  "questions": [
+    {
+      "type": "choice",
+      "name": "lan0_firewall",
+      "instructions": "Con la evidencia de lan0 (reglas generadas con -i lan0, interfaz inexistente, SSH 22 solo en lan0, tailscale trusted, primer tailscale up interactivo), ¿cómo clasificar el problema?",
+      "choices": [
+        {
+          "value": "alto_bloqueo_remoto_y_doc_enganosa",
+          "description": "Es fail-closed (no expone), pero en un despliegue headless puede dejar al servidor sin acceso remoto (SSH LAN muerto y Tailscale sin autenticar) y la documentación presenta los puertos como operativos; además el estado objetivo al renombrar la NIC expone un conjunto amplio de servicios sin auth en una subred /16. Alto."
+        },
+        {
+          "value": "critico_exposicion_inmediata",
+          "description": "La configuración actual expone servicios a internet o a la LAN real de forma inmediata."
+        },
+        {
+          "value": "medio_solo_documentacion",
+          "description": "El firewall protege por defecto; el único problema es que los docs mencionan lan0."
+        },
+        {
+          "value": "bajo_placeholder_esperado",
+          "description": "Es solo una plantilla que se ajusta en aprovisionamiento; no requiere acción en el repo."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "server_sin_hardening",
+      "instructions": "enerbyserver ejecuta el mayor número de servicios, Docker y runner CI, pero no importa hardening-common (fail2ban/AppArmor/auditd/sysctl ausentes). ¿Severidad?",
+      "choices": [
+        {
+          "value": "alto_defensa_en_profundidad",
+          "description": "La ausencia de capas de hardening en el host más complejo aumenta impacto de una compromisión; el firewall por defecto mitiga exposición pero no exploits locales/de servicios. Alto."
+        },
+        {
+          "value": "medio",
+          "description": "La red es de confianza (LAN/Tailscale) y basta con el firewall."
+        },
+        {
+          "value": "bajo",
+          "description": "Hardening es opcional en homelab."
+        },
+        {
+          "value": "critico",
+          "description": "Demuestra compromiso activo del host."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "docker_runner_riesgo",
+      "instructions": "Docker en enerbyserver + forgejo-runner con runtimes docker y host, etiqueta host:host, grupo docker y bypass de firewall por DNAT; los jobs tienen acceso al daemon Docker. ¿Clasificación?",
+      "choices": [
+        {
+          "value": "medio_alto_aceptado_pero_reducir",
+          "description": "En un repo unipersonal con registro deshabilitado el riesgo es aceptable, pero la superficie (host runtime + docker root-equivalente + publicación de puertos de contenedores que salta INPUT) debe documentarse y reducirse (solo docker, DOCKER-USER, sin -p a 0.0.0.0). Medio-alto."
+        },
+        {
+          "value": "critico",
+          "description": "Cualquier workflow puede comprometer el host de forma trivial y ya hay exposición."
+        },
+        {
+          "value": "bajo",
+          "description": "Docker en un runner CI es seguro por defecto."
+        },
+        {
+          "value": "no_hallazgo",
+          "description": "El módulo NixOS aísla los jobs."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "secretos_centralizados",
+      "instructions": "Las claves age privadas de work/server/service están en /home/enerby/nixos-secrets (0600) sobre el host de desarrollo online, aunque docs las llama resguardo offline. ¿Severidad?",
+      "choices": [
+        {
+          "value": "medio",
+          "description": "Permisos correctos, pero centraliza el material de descifrado de los 3 hosts en un workstation de uso diario (con Docker/navegador); comprometer enerbydev compromete todos los secretos. Corregir doc y mover copia maestra a almacenamiento offline, desplegando solo la clave de cada host."
+        },
+        {
+          "value": "alto",
+          "description": "Equivale a tener los secretos en claro en el repo."
+        },
+        {
+          "value": "bajo",
+          "description": "Los permisos 0600 son suficientes."
+        },
+        {
+          "value": "informativo",
+          "description": "No hay diferencia entre online y offline para una sola persona."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "udp5353_work",
+      "instructions": "enerbywork declara firewall sin puertos, pero el script generado acepta UDP 5353 en todas las interfaces (Avahi habilitado por COSMIC, openFirewall por defecto). ¿Severidad?",
+      "choices": [
+        {
+          "value": "bajo",
+          "description": "mDNS solo revela nombre/servicios en la LAN local; en redes no confiables conviene cerrarlo o deshabilitar Avahi; además corrige la afirmación doc de 'sin puertos'. Bajo."
+        },
+        {
+          "value": "medio",
+          "description": "Es un canal de exfiltración y vulnerabilidades históricas de Avahi."
+        },
+        {
+          "value": "alto",
+          "description": "Expone SSH por mDNS."
+        },
+        {
+          "value": "no_hallazgo",
+          "description": "COSMIC requiere Avahi y el puerto es inevitable."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "rpfilter_edge",
+      "instructions": "En enerbyservice el sysctl rp_filter efectivo es 1 (estricto, por hardening-common) aunque checkReversePath='loose' añade la regla mangle loose; el default de nixpkgs ya es loose. ¿Cómo caracterizarlo?",
+      "choices": [
+        {
+          "value": "inconsistencia_efectividad_baja_media",
+          "description": "El ajuste loose de compatibilidad Docker/Tailscale queda contrarrestado por el sysctl estricto; no es vulnerabilidad directa, pero puede causar drops asimétricos y da una falsa sensación de configuración laxa. Alinear sysctl a 2 en edge o documentar."
+        },
+        {
+          "value": "vulnerabilidad_alta",
+          "description": "El firewall está mal configurado y permite spoofing."
+        },
+        {
+          "value": "correcto",
+          "description": "rp_filter de kernel y regla iptables son equivalentes y se complementan."
+        },
+        {
+          "value": "error_de_evaluacion",
+          "description": "El valor evaluado 1 no corresponde a la configuración."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "dokploy_bootstrap",
+      "instructions": "Sobre el bootstrap de Dokploy: hash del instalador verificado correcto, guard raw para 3000 presente, pero instalador no nativo (escritura a /etc/systemd/system de solo lectura en NixOS), ADVERTISE_ADDR no fijado, guard ordenado After=docker con ventana de carrera y sin re-aplicación, y solo cubre 3000. ¿Veredicto?",
+      "choices": [
+        {
+          "value": "medio_riesgo_despliegue_no_validado",
+          "description": "Pin/hash y guardia son correctos y reducen el riesgo conocido, pero el bootstrap no está probado en NixOS y tiene defectos de compatibilidad/orden; validar en VM antes del VPS, fijar ADVERTISE_ADDR y ordenar el guard antes de Docker."
+        },
+        {
+          "value": "critico_expone_panel",
+          "description": "El panel de Dokploy queda expuesto a internet de forma persistente."
+        },
+        {
+          "value": "bajo_sin_accion",
+          "description": "El hash y la regla raw garantizan un despliegue seguro."
+        },
+        {
+          "value": "alto_cadena_comprometida",
+          "description": "El instalador descarga código no verificado más allá del script."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "nfs_amplio",
+      "instructions": "NFS exporta /srv/nas a 192.168.0.0/16 rw all_squash (UID 1000) sin Kerberos; además tailscale0 es trusted. Samba con smb encrypt=desired. ¿Severidad?",
+      "choices": [
+        {
+          "value": "medio",
+          "description": "El rango /16 es mucho más amplio que una LAN doméstica típica y cualquier peer de Tailscale puede montar rw; all_squash limita root pero no el acceso a datos. Estrechar a /24, añadir firewall real y considerar SMB required/versión; aceptable en homelab pero documentar."
+        },
+        {
+          "value": "alto",
+          "description": "Cualquier host de internet puede montar el NFS."
+        },
+        {
+          "value": "bajo",
+          "description": "all_squash y el firewall lo hacen seguro."
+        },
+        {
+          "value": "critico",
+          "description": "NFS permite ejecución remota por defecto."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "estado_secretos",
+      "instructions": "Tras descifrar solo metadatos: grafana-admin 32 chars no admin, grafana-secret-key 64, harmonia real y coincidente con el respaldo y la pública, forgejo-runner-token placeholder. ¿Estado del manejo de secretos?",
+      "choices": [
+        {
+          "value": "correcto_con_un_pendiente",
+          "description": "No hay placeholders en secretos críticos; el único placeholder es el token del runner (documentado). Mejoras: ubicación de claves, rotación futura y no nombrar 'example' a un archivo con secretos reales."
+        },
+        {
+          "value": "mayoria_placeholders",
+          "description": "Grafana y Harmonia siguen siendo placeholders."
+        },
+        {
+          "value": "comprometido",
+          "description": "Las claves reales están expuestas en el repo."
+        },
+        {
+          "value": "invalido_por_cifrado",
+          "description": "Un archivo example.yaml cifrado no puede ser usado por sops-nix."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "runner_token_wiring",
+      "instructions": "El módulo forgejo-runner de nixpkgs 26.11 define secrets.server.connections.<n>.token_url como ruta de host, la expone por LoadCredential y reescribe settings...token_url a file:$CREDENTIALS_DIRECTORY/...; la configuración del repo usa exactamente ese patrón. ¿Es correcto?",
+      "choices": [
+        {
+          "value": "correcto_patron_oficial",
+          "description": "El token no entra al store ni al YAML world-readable; el único problema es que el valor cifrado es el placeholder y el uuid es cero."
+        },
+        {
+          "value": "roto_no_se_usa",
+          "description": "token_url en secrets no tiene efecto."
+        },
+        {
+          "value": "inseguro_en_store",
+          "description": "El token queda en el config.yaml del store."
+        },
+        {
+          "value": "debe_ponerse_en_settings_token",
+          "description": "Hay que usar settings...token en claro."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "grafana_alloy_validez",
+      "instructions": "Grafana 13.3.4 con declarativePlugins prometheus/loki, datasources provisionados, $__file para secretos; Alloy 1.22.1 con config /etc/alloy/config.alloy y alloy-config-checked construido con éxito; Loki 3.7.10. ¿Veredicto de validez?",
+      "choices": [
+        {
+          "value": "valido_y_verificado_en_build",
+          "description": "Las opciones existen en 26.11, los plugins resuelven y la config de Alloy se valida en build; la validación de Loki en runtime queda pendiente de arranque."
+        },
+        {
+          "value": "invalido_grafana13",
+          "description": "Grafana 13 no permite plugins prometheus/loki declarativos."
+        },
+        {
+          "value": "alloy_ignora_etc",
+          "description": "Alloy solo lee configText del store."
+        },
+        {
+          "value": "falta_provision_enable",
+          "description": "Los datasources no se generan sin provision.enable=true."
+        }
+      ]
+    },
+    {
+      "type": "choice",
+      "name": "bootstrap_sudo_usuario",
+      "instructions": "enerby no tiene contraseña declarada (hashedPassword=null), root sin hash, wheelNeedsPassword=true y mutableUsers=true. En un aprovisionamiento limpio con SSH por llave y PermitRootLogin=no, ¿qué riesgo representa?",
+      "choices": [
+        {
+          "value": "medio_operativo",
+          "description": "Si el instalador/imagen no crea contraseña de enerby o root utilizable, el acceso privilegiado remoto queda bloqueado; conviene declarar hashedPasswordFile vía sops o documentar el set de contraseña en la consola del primer arranque."
+        },
+        {
+          "value": "critico_seguridad",
+          "description": "El usuario puede usar sudo sin contraseña."
+        },
+        {
+          "value": "no_hallazgo",
+          "description": "NixOS asigna una contraseña por defecto."
+        },
+        {
+          "value": "bajo_estetico",
+          "description": "Solo afecta a la documentación."
+        }
+      ]
+    }
+  ]
+}
