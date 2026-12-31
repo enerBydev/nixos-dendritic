@@ -17,6 +17,7 @@ let
       thunderbird
       printing
       openssh
+      firewall-ssh-lan
       gaming-steam
       gaming-geforcenow
       multimedia-obs
@@ -24,7 +25,6 @@ let
     ]);
 
     networking.hostName = hostName;
-    networking.firewall.allowedTCPPorts = [ 22 ];
 
     home-manager.users.${userName}.imports = with config.flake.modules.homeManager; [
       gui-apps
