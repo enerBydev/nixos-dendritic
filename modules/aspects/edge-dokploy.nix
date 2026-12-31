@@ -1,4 +1,8 @@
-_: {
+{
+  config,
+  ...
+}:
+{
   flake.modules.nixos.edge-dokploy =
     { pkgs, ... }:
     let
@@ -8,8 +12,7 @@ _: {
       };
     in
     {
-      virtualisation.docker.enable = true;
-      networking.firewall.checkReversePath = "loose";
+      imports = [ config.flake.modules.nixos.container-docker ];
 
       systemd.services.dokploy-bootstrap = {
         description = "Bootstrap idempotente de Dokploy v0.31.13 (Docker Swarm + panel + Traefik)";
