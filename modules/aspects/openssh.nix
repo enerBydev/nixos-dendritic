@@ -3,8 +3,9 @@
   flake.modules.nixos.openssh = {
     # Este aspecto NO abre puertos de firewall por sí mismo
     # (`openFirewall = false`): la exposición de SSH se compone aparte con
-    # `firewall-ssh-lan` (pc/dev), las reglas `interfaces.lan0` del host
-    # server, o `hardening-edge` (VPS). Work confía en `tailscale0`.
+    # `firewall-ssh-lan` (pc/dev), las reglas de la interfaz LAN
+    # (`dendritic.lanInterface`) del host server, o `hardening-edge` (VPS).
+    # Work confía en `tailscale0`.
     # Clave estable para que el módulo se deduplique si lo importan el host y
     # otro aspecto (p. ej. `hardening-common`) a la vez.
     key = "dendritic-openssh";

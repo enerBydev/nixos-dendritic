@@ -11,7 +11,7 @@ Configuración **NixOS 26.11** en patrón **Dendritic** (`flake-parts` + `import
 | `enerbypc` | PC personal: ocio, multimedia, navegador, gaming, compras; sin desarrollo pesado | COSMIC | LAN doméstica | Steam + extest + protontricks, GameMode, Gamescope, **GeForceNOW (Flatpak oficial vía `nix-flatpak`)**, OBS, Firefox, Thunderbird, apps multimedia/gaming (HM); Btrfs + swap + hibernación |
 | `enerbydev` | Dev Lab híbrido: I+D, diseño, programación, arquitectura e ingeniería IT | COSMIC | LAN / Tailscale | Rust, Node/pnpm/bun/Nuxt/TS/Vue, .NET 10/ASP.NET, Java/Maven/Gradle, Python/uv, C/C++, Docker + libvirt, DB/API, diseño y arquitectura; **git + `gh` + worktrunk (`wt`)** con integración Claude Code; Btrfs + swap + hibernación |
 | `enerbywork` | Workstation de producción/cliente: sólo trabajo y productividad IT, ligera, hardened, secretos aislados | COSMIC | LAN / Tailscale estricta (SSH sólo Tailscale, firewall cerrado sin TCP/UDP, mDNS/Avahi desactivado) | Firefox ESR con políticas, Thunderbird, LibreOffice, KeePassXC, AppArmor + auditd + fail2ban + sysctl, sops-nix work-only. **Sin toolchains**; Btrfs + swap + hibernación |
-| `enerbyserver` | Servidor interno homelab: monitoreo, NAS, caché binaria, CI local; cero puertos a internet | Headless | LAN (`lan0`) / Tailscale | Prometheus + Grafana + Loki + Alloy, Samba + NFS, Harmonia, Forgejo + forgejo-runner, sops-nix; Btrfs + swap LUKS + hibernación opcional |
+| `enerbyserver` | Servidor interno homelab: monitoreo, NAS, caché binaria, CI local; cero puertos a internet | Headless | LAN (`dendritic.lanInterface`, placeholder `lan0`) / Tailscale | Prometheus + Grafana + Loki + Alloy, Samba + NFS, Harmonia, Forgejo + forgejo-runner, sops-nix; Btrfs + swap LUKS + hibernación opcional |
 | `enerbyservice` | VPS / edge público: productos, APIs, sitios web; Dokploy + Traefik | Headless | IP pública: firewall 22/80/443 + Tailscale | Docker + bootstrap Dokploy v0.31.13, guard raw para puerto 3000, AppArmor + auditd + fail2ban + sysctl, sops-nix; plantilla ext4 sin hibernación (VPS) |
 
 **Política firewall/mDNS**: `enerbywork` no abre puertos TCP/UDP en LAN/WAN y desactiva Avahi/mDNS (`services.avahi.enable = false`, `openFirewall = false`), con SSH sólo por `tailscale0`. `enerbypc` y `enerbydev` (perfil doméstico/dev) mantienen Avahi/mDNS de COSMIC con UDP/5353 abierto en LAN (`services.avahi.openFirewall = true`) para descubrimiento de dispositivos.
@@ -31,7 +31,7 @@ Configuración **NixOS 26.11** en patrón **Dendritic** (`flake-parts` + `import
 ```text
 flake.nix
   └─ flake-parts.lib.mkFlake { inherit inputs; } (import-tree ./modules)
-       ├─ options.nix          dendritic.{userName,userDescription,sshAuthorizedKeys,hosts}
+       ├─ options.nix          dendritic.{userName,userDescription,sshAuthorizedKeys,lanInterface,hosts}
        ├─ systems.nix          flake-parts.flakeModules.modules + systems=[x86_64-linux]
        ├─ hosts.nix            dendritic.hosts -> flake.nixosConfigurations
        ├─ hosts/<host>.nix     composición del host, hardware, bienvenida SSH
