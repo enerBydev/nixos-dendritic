@@ -9,6 +9,10 @@ in
 
     programs.zsh.enable = true;
 
+    # Sin hashedPassword/initialPassword a propósito: el repo no almacena
+    # contraseñas ni hashes. El bootstrap (passwd enerby desde instalador o
+    # consola root) se documenta en docs/public/operations.md; sudo mantiene
+    # security.sudo.wheelNeedsPassword = true.
     users.users.${userName} = {
       isNormalUser = true;
       uid = 1000;
