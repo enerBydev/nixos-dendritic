@@ -27,7 +27,10 @@
     "/" = {
       device = lib.mkDefault "/dev/mapper/luks-root";
       fsType = lib.mkDefault "btrfs";
-      options = lib.mkDefault [
+      # Prioridad normal (sin mkDefault): NixOS añade "x-initrd.mount" a `/`
+      # y `/nix` con prioridad normal porque son necesarios para el arranque;
+      # con mkDefault estas opciones se perderían en la fusión de listas.
+      options = [
         "subvol=@"
         "compress=zstd"
         "noatime"
@@ -36,7 +39,7 @@
     "/home" = {
       device = lib.mkDefault "/dev/mapper/luks-root";
       fsType = lib.mkDefault "btrfs";
-      options = lib.mkDefault [
+      options = [
         "subvol=@home"
         "compress=zstd"
         "noatime"
@@ -45,7 +48,7 @@
     "/nix" = {
       device = lib.mkDefault "/dev/mapper/luks-root";
       fsType = lib.mkDefault "btrfs";
-      options = lib.mkDefault [
+      options = [
         "subvol=@nix"
         "compress=zstd"
         "noatime"
