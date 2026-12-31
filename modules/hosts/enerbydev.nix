@@ -33,6 +33,11 @@ let
 
     networking.hostName = hostName;
 
+    # Perfil dev (LAN doméstica/VPN): abre sólo UDP 41641 de Tailscale para
+    # conexiones directas entrantes; el resto de hosts mantienen el default
+    # cerrado (ver modules/aspects/tailscale.nix).
+    services.tailscale.openFirewall = true;
+
     home-manager.users.${userName}.imports = with config.flake.modules.homeManager; [
       gui-apps
       dev-design-apps
