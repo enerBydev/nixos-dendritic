@@ -2,7 +2,7 @@
 
 Configuración **NixOS 26.11** en patrón **Dendritic** (`flake-parts` + `import-tree` + Home Manager embebido) para cinco hosts y un usuario interactivo (`enerby`). Repositorio público: sin secretos en claro, sin claves privadas y con hardware real fuera de git.
 
-> **Estado:** los 5 hosts evalúan (`drvPath`), `nix flake check --no-build` pasa, `nix fmt -- --ci` pasa y el CI local (`./scripts/ci/check.sh`) pasa. El repositorio está publicado en GitHub (`enerBydev/nixos-dendritic`) con `main`, `dev` y `qa/staging` protegidas y verificadas; los repositorios de documentación existen y su protección de rama propia queda pendiente (issue #39). Ver [Configuración remota](#configuración-remota).
+> **Estado:** los 5 hosts evalúan (`drvPath`), `nix flake check --no-build` pasa, `nix fmt -- --ci` pasa, el CI local (`./scripts/ci/check.sh`) pasa y el CI remoto de GitHub Actions está verificado (2026-12-31 UTC: PR #124, push a `dev` `943d50e`, `workflow_dispatch` y `Host Build (manual)` sobre `enerbyservice`; ver [docs/public/validation.md](docs/public/validation.md#github-actions-remoto-2026-12-31-utc)). El repositorio está publicado en GitHub (`enerBydev/nixos-dendritic`) con `main`, `dev` y `qa/staging` protegidas y verificadas; los repositorios de documentación existen y su protección de rama propia queda pendiente (issue #39). Ver [Configuración remota](#configuración-remota).
 
 ## Hosts
 
@@ -91,10 +91,10 @@ release-please--branches--main* ──PR──▶ main
 ```
 
 - `main`, `dev` y `qa/staging` protegidas y verificadas: PR obligatorio, checks strict `nix-validate`/`pr-policy`, conversaciones resueltas, sin force-push, `enforce_admins=true` (bloquea también pushes directos del admin); `main`/`dev` sin borrado y sin rebase merge; `qa/staging` temporal admite borrado (`allow_deletions=true`) tras promover a `main` y se recrea desde `dev` reejecutando el script. `scripts/github/configure-branch-protection.sh` es idempotente y verifica settings, labels y las tres ramas.
-- Workflows: `ci.yml` (Nix + treefmt + flake check + eval 5 hosts + gitleaks + actionlint + yamllint + shellcheck), `pr-policy.yml` (topología + Conventional Commits), `release-please.yml`, `sync-main-to-dev.yml`; `dependabot.yml` para GitHub Actions.
+- Workflows: `ci.yml` (Nix + treefmt + flake check + eval 5 hosts + gitleaks + actionlint + yamllint + shellcheck), `pr-policy.yml` (topología + Conventional Commits), `host-build.yml` (build manual de un host), `release-please.yml`, `sync-main-to-dev.yml`; `dependabot.yml` para GitHub Actions.
 - Versionado: `release-please` (`release-type: simple`, tags `vX.Y.Z`, `CHANGELOG.md`), versión inicial `0.1.0`.
 - Issues/PRs: plantillas en `.github/ISSUE_TEMPLATE/` (bug, feature, host-change, seguridad), `PULL_REQUEST_TEMPLATE.md`, `CODEOWNERS`, `CONTRIBUTING.md`, `SECURITY.md`, labels vía `scripts/github/configure-branch-protection.sh`.
-- Validación local = CI: `nix develop --command ./scripts/ci/check.sh`.
+- Validación: CI remoto verificado en GitHub Actions (runs y conclusiones en [docs/public/validation.md](docs/public/validation.md#github-actions-remoto-2026-12-31-utc)); `nix develop --command ./scripts/ci/check.sh` local replica los mismos pasos que el job `nix-validate`.
 
 ## Documentación (submódulos)
 
@@ -135,7 +135,7 @@ Llamadas reales a `tools.classify` (OpenCode 2.6.7, modelo `opencode/jev-1.13-fr
 
 ## Limitaciones conocidas
 
-- El host actual ejecuta la generación anterior; **no se hizo switch** a la nueva configuración multi-host en esta sesión (se validó evaluación de los 5 hosts, flake check y CI local). El `switch` a `enerbydev` con COSMIC requiere ventana de mantenimiento.
+- El host actual ejecuta la generación anterior; **no se hizo switch** a la nueva configuración multi-host en esta sesión (se validó evaluación de los 5 hosts, flake check, CI local y CI remoto). El `switch` a `enerbydev` con COSMIC requiere ventana de mantenimiento.
 - Las plantillas de hardware de 4 hosts son genéricas; requieren `nixos-generate-config` en cada máquina.
 - En `secrets/server/example.yaml`, Grafana (`admin_password`, `secret_key`) y la clave de firma de Harmonia son valores aleatorios reales cifrados; solo `forgejo-runner-token` queda como placeholder hasta registrar el runner. `enerbywork` y `enerbyservice` tienen `sops-nix` configurado con clave propia pero aún sin secretos declarados. Desplegar las claves age privadas en `/var/lib/sops-nix/key.txt` y crear admin de Forgejo antes de producción.
 - Dokploy es híbrido (bootstrap declarado + gestión imperativa de apps/Traefik); su panel 3000 queda restringido a Tailscale/loopback por regla raw y debe deshabilitarse tras configurar dominio.
