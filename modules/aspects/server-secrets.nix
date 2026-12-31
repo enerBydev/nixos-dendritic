@@ -1,12 +1,9 @@
-{ inputs, ... }:
+{ config, ... }:
 {
   flake.modules.nixos.server-secrets = {
-    imports = [ inputs.sops-nix.nixosModules.sops ];
+    imports = [ config.flake.modules.nixos.secrets-sops ];
 
     sops = {
-      age.keyFile = "/var/lib/sops-nix/key.txt";
-      age.generateKey = false;
-      validateSopsFiles = true;
       defaultSopsFile = ../../secrets/server/example.yaml;
     };
 
