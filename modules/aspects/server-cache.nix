@@ -1,4 +1,8 @@
-_: {
+{ config, ... }:
+let
+  inherit (config.dendritic) lanInterface;
+in
+{
   flake.modules.nixos.server-cache = {
     services.harmonia = {
       cache = {
@@ -15,7 +19,8 @@ _: {
       };
     };
 
-    # Caché accesible sólo en lan0 (y Tailscale, trusted).
-    networking.firewall.interfaces.lan0.allowedTCPPorts = [ 5000 ];
+    # Caché accesible sólo en la interfaz LAN configurada
+    # (`dendritic.lanInterface`) y Tailscale (trusted).
+    networking.firewall.interfaces.${lanInterface}.allowedTCPPorts = [ 5000 ];
   };
 }

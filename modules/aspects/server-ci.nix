@@ -2,6 +2,9 @@
   config,
   ...
 }:
+let
+  inherit (config.dendritic) lanInterface;
+in
 {
   flake.modules.nixos.server-ci = { pkgs, ... }: {
     imports = [ config.flake.modules.nixos.container-docker ];
@@ -62,7 +65,8 @@
       ];
     };
 
-    # Forgejo accesible sólo en lan0 (y Tailscale, trusted).
-    networking.firewall.interfaces.lan0.allowedTCPPorts = [ 3000 ];
+    # Forgejo accesible sólo en la interfaz LAN configurada
+    # (`dendritic.lanInterface`) y Tailscale (trusted).
+    networking.firewall.interfaces.${lanInterface}.allowedTCPPorts = [ 3000 ];
   };
 }
