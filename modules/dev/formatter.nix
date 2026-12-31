@@ -12,6 +12,9 @@
       };
       settings.excludes = [
         "hardware-configuration.nix"
+        # `modules/_hardware/*` no se formatea: `enerbydev.nix` puede contener
+        # hardware real local marcado con `skip-worktree` y no debe formatearse
+        # ni entrar en commits.
         "modules/_hardware/*"
       ];
     };
