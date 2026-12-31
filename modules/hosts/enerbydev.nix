@@ -37,6 +37,7 @@ let
       gui-apps
       dev-design-apps
       dev-cli
+      dev-github
     ];
 
     environment.systemPackages = [

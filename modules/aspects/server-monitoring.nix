@@ -1,4 +1,8 @@
 _: {
+  # Stack atómico de observabilidad para enerbyserver: Prometheus + node_exporter
+  # + Grafana + Loki + Alloy se despliegan juntos porque comparten datasources,
+  # red local y secretos. Si en el futuro se necesita granularidad, se puede
+  # dividir en server-metrics.nix, server-logs.nix y server-grafana.nix.
   flake.modules.nixos.server-monitoring = { pkgs, ... }: {
     services.prometheus = {
       enable = true;
