@@ -1,0 +1,7 @@
+# Configuración de statix para el repositorio.
+# `_hardware/enerbydev.nix` se ignora porque en el checkout local puede contener
+# hardware real generado (skip-worktree); en CI se usa la plantilla, que tampoco
+# se valida con statix (excluida también del formatter). El patrón es relativo
+# al target pasado a `statix check` (`modules`).
+disabled = []
+ignore = [".direnv", "_hardware/enerbydev.nix"]

@@ -12,7 +12,10 @@ statix check modules
 
 echo
 echo "== 3. Código muerto Nix (deadnix) =="
-deadnix --fail modules
+# Excluye sólo `_hardware/enerbydev.nix`: en el checkout local puede contener
+# hardware real generado (`{ config, lib, pkgs, ... }` con parámetros sin usar)
+# por `skip-worktree`; el resto de `modules` sigue auditándose.
+deadnix --fail --exclude=modules/_hardware/enerbydev.nix modules
 
 echo
 echo "== 4. Flake check sin construir =="
