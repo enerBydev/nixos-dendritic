@@ -25,7 +25,7 @@ let
         inherit hostName;
         profile = "VPS / Edge Público";
         role = "Productos, APIs y sitios web en producción (Dokploy + Traefik)";
-        network = "IP pública — firewall 22/80/443 + Tailscale";
+        network = "IP pública — firewall 80/443 + 443 UDP; SSH sólo por Tailscale";
         greeting = "Acceso al edge público — sesión registrada";
       })
     ];
