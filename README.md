@@ -2,7 +2,7 @@
 
 Configuración **NixOS 26.11** en patrón **Dendritic** (`flake-parts` + `import-tree` + Home Manager embebido) para cinco hosts y un usuario interactivo (`enerby`). Repositorio público: sin secretos en claro, sin claves privadas y con hardware real fuera de git.
 
-> **Estado:** los 5 hosts evalúan (`drvPath`), `nix flake check --no-build` pasa, `nix fmt -- --ci` pasa y el CI local (`./scripts/ci/check.sh`) pasa. La publicación en GitHub y la creación de los repositorios de documentación/submódulos requieren credenciales del propietario (ver [Publicación remota](#publicación-remota)).
+> **Estado:** los 5 hosts evalúan (`drvPath`), `nix flake check --no-build` pasa, `nix fmt -- --ci` pasa y el CI local (`./scripts/ci/check.sh`) pasa. El repositorio está publicado en GitHub (`enerBydev/nixos-dendritic`) con `main`, `dev` y `qa/staging` protegidas y verificadas; los repositorios de documentación existen y su protección de rama propia queda pendiente (issue #39). Ver [Configuración remota](#configuración-remota).
 
 ## Hosts
 
@@ -90,7 +90,7 @@ hotfix/* ──PR──▶ main ──back-merge──▶ dev
 release-please--branches--main* ──PR──▶ main
 ```
 
-- `main` y `dev` protegidas: PR, checks `nix-validate`/`pr-policy`, conversaciones resueltas, sin force-push/borrado, sin rebase merge; `qa/staging` temporal (PR sólo desde `dev`).
+- `main`, `dev` y `qa/staging` protegidas y verificadas: PR obligatorio, checks strict `nix-validate`/`pr-policy`, conversaciones resueltas, sin force-push, `enforce_admins=true` (bloquea también pushes directos del admin); `main`/`dev` sin borrado y sin rebase merge; `qa/staging` temporal admite borrado (`allow_deletions=true`) tras promover a `main` y se recrea desde `dev` reejecutando el script. `scripts/github/configure-branch-protection.sh` es idempotente y verifica settings, labels y las tres ramas.
 - Workflows: `ci.yml` (Nix + treefmt + flake check + eval 5 hosts + gitleaks + actionlint + yamllint + shellcheck), `pr-policy.yml` (topología + Conventional Commits), `release-please.yml`, `sync-main-to-dev.yml`; `dependabot.yml` para GitHub Actions.
 - Versionado: `release-please` (`release-type: simple`, tags `vX.Y.Z`, `CHANGELOG.md`), versión inicial `0.1.0`.
 - Issues/PRs: plantillas en `.github/ISSUE_TEMPLATE/` (bug, feature, host-change, seguridad), `PULL_REQUEST_TEMPLATE.md`, `CODEOWNERS`, `CONTRIBUTING.md`, `SECURITY.md`, labels vía `scripts/github/configure-branch-protection.sh`.
@@ -120,8 +120,8 @@ Los repositorios `enerBydev/nixos-dendritic` (público), `enerBydev/nixos-dendri
    git remote add origin git@github.com:enerBydev/nixos-dendritic.git
    git push -u origin main dev qa/staging --tags
    ```
-3. `gh auth login` y `./scripts/github/configure-branch-protection.sh enerBydev/nixos-dendritic` (si aún no se ha aplicado).
-4. Verificar Actions, Issues, Security Advisories y protección de `main`/`dev`.
+3. `gh auth login` y `./scripts/github/configure-branch-protection.sh enerBydev/nixos-dendritic` (idempotente; aplica y verifica settings, labels y protección de `main`, `dev` y `qa/staging`; ya ejecutado en el repo principal).
+4. Verificar Actions, Issues, Security Advisories y protección de `main`/`dev`/`qa/staging` (el script ya lo comprueba; comandos `gh api` en `docs/public/ci-cd.md`). La protección de rama de los repositorios de documentación queda pendiente (issue #39).
 
 ## Decisiones clave (`classify`)
 
@@ -140,3 +140,4 @@ Llamadas reales a `tools.classify` (OpenCode 2.6.7, modelo `opencode/jev-1.13-fr
 - En `secrets/server/example.yaml`, Grafana (`admin_password`, `secret_key`) y la clave de firma de Harmonia son valores aleatorios reales cifrados; solo `forgejo-runner-token` queda como placeholder hasta registrar el runner. `enerbywork` y `enerbyservice` tienen `sops-nix` configurado con clave propia pero aún sin secretos declarados. Desplegar las claves age privadas en `/var/lib/sops-nix/key.txt` y crear admin de Forgejo antes de producción.
 - Dokploy es híbrido (bootstrap declarado + gestión imperativa de apps/Traefik); su panel 3000 queda restringido a Tailscale/loopback por regla raw y debe deshabilitarse tras configurar dominio.
 - `nix flake check` emite `warning: unknown flake output 'modules'` (esperado por `flake-parts.flakeModules.modules`).
+- Protección de rama de los repositorios de documentación (`nixos-dendritic-docs-public` y `nixos-dendritic-docs-internal`) pendiente (issue #39); la del repo principal `enerBydev/nixos-dendritic` está aplicada y verificada.
