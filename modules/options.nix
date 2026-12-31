@@ -1,4 +1,7 @@
 { lib, ... }:
+# `options.dendritic` pertenece al sistema de módulos de flake-parts (nivel
+# flake), no a NixOS: se consume por closure desde los aspectos y hosts y no
+# es configurable por host dentro de `nixosSystem` (`specialArgs` no se usa).
 {
   options.dendritic = {
     userName = lib.mkOption {

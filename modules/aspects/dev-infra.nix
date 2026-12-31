@@ -1,4 +1,8 @@
 { config, ... }:
+# Precondición: requiere el aspecto `user-enerby` (define el usuario
+# config.dendritic.userName) porque añade los grupos docker/libvirtd a
+# `users.users.${userName}.extraGroups`. Sin ese usuario la configuración
+# queda incompleta/sin efecto.
 let
   inherit (config.dendritic) userName;
 in
