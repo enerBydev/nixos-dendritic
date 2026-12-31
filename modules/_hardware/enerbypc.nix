@@ -17,14 +17,16 @@
 #
 # NVIDIA propietario (requiere unfree; `base` ya habilita allowUnfree):
 #   services.xserver.videoDrivers = [ "nvidia" ];
-#   hardware.nvidia.modesetting.enable = true;
-#   hardware.nvidia.open = true; # módulo abierto (Turing+); false para clásico
-#   hardware.graphics.extraPackages = [ pkgs.nvidia-vaapi-driver ];
+#   hardware.nvidia.open = true; # obligatorio con drivers >=560; true Turing+, false clásico
+#   # hardware.nvidia.modesetting.enable ya es true por defecto con drivers >=535.
+#   # hardware.nvidia.videoAcceleration (true por defecto) ya añade
+#   # pkgs.nvidia-vaapi-driver; si se desactiva, añadirlo a extraPackages:
+#   # hardware.graphics.extraPackages = [ pkgs.nvidia-vaapi-driver ];
 #
 # AMD (Mesa/RADV ya cubre OpenGL/Vulkan; añade libva/VDPAU si hace falta):
 #   hardware.graphics.extraPackages = with pkgs; [
 #     libva
-#     libva-vdpau-driver # antiguo alias pkgs.vaapiVdpau
+#     libva-vdpau-driver
 #     libvdpau-va-gl
 #   ];
 #
