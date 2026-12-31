@@ -17,7 +17,6 @@ body:
         - enerbywork
         - enerbyserver
         - enerbyservice
-        - repo / CI / docs
     validations:
       required: true
   - type: textarea
