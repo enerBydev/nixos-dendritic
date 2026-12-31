@@ -2,9 +2,6 @@
   config,
   ...
 }:
-let
-  inherit (config.dendritic) lanInterface;
-in
 {
   flake.modules.nixos.server-ci = { ... }: {
     imports = [ config.flake.modules.nixos.container-docker ];
@@ -56,8 +53,9 @@ in
       };
     };
 
-    # Forgejo accesible sólo en la interfaz LAN configurada
-    # (`dendritic.lanInterface`) y Tailscale (trusted).
-    networking.firewall.interfaces.${lanInterface}.allowedTCPPorts = [ 3000 ];
+    # Forgejo queda accesible sólo por `tailscale0` (trusted, cifrado con
+    # WireGuard) y loopback; no se abre el puerto 3000 en la interfaz LAN
+    # (`dendritic.lanInterface`) para evitar HTTP plano en la red local.
+    # `ROOT_URL` usa el nombre MagicDNS/IP tailnet (http://enerbyserver:3000/).
   };
 }
