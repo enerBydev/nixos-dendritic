@@ -79,6 +79,8 @@ sudo nixos-generate-config --show-hardware-config > /tmp/hardware.nix
 
 `use-local-hardware.sh` valida el host contra el flake, avisa si falta `boot.resumeDevice` y copia el archivo a `modules/_hardware/<host>.nix` marcándolo `skip-worktree` para que el commit público siga teniendo la plantilla. `--allow-real-hardware` confirma que el hardware con UUIDs reales no se commiteará (nunca uses `git add -f`); para el runbook completo de provisión, respaldo/restauración antes de `git pull` o `git merge` y vuelta a la plantilla pública, ver [docs/public/operations.md](docs/public/operations.md#1-provisionar-un-host-nuevo-y-hardware-local). En el repo actual, `enerbydev` ya usa localmente su hardware real (no está en el commit).
 
+**Contraseña de `enerby`:** el repo no almacena contraseña ni hash; antes del primer arranque ejecuta `sudo nixos-enter --root /mnt -c 'passwd enerby'` (o `passwd enerby` como root en consola) y verifica que `/etc/shadow` tiene hash. Ver [Bootstrap de contraseña de enerby](docs/public/operations.md#bootstrap-de-contraseña-de-enerby).
+
 ## Ramas, CI/CD y versionado
 
 ```text
