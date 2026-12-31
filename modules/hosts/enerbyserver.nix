@@ -1,7 +1,7 @@
 { config, ... }:
 let
   hostName = "enerbyserver";
-  inherit (config.dendritic) lanInterface;
+  inherit (config.dendritic) lanInterface lanSubnet;
   hostModule = { pkgs, lib, ... }: {
     imports = [
       ../_hardware/enerbyserver.nix
@@ -12,6 +12,7 @@ let
       power-hibernation
       tailscale
       openssh
+      hardening-common
       server-monitoring
       server-nas
       server-cache
@@ -41,7 +42,10 @@ let
 
     warnings =
       lib.optional (lanInterface == "lan0")
-        "enerbyserver: dendritic.lanInterface usa el placeholder lógico \"lan0\", que no crea ni renombra ninguna interfaz de red. Fija el nombre real de la NIC (p. ej. \"enp1s0\") en modules/hosts/enerbyserver.nix al provisionar; hasta entonces las reglas de firewall LAN no serán efectivas.";
+        "enerbyserver: dendritic.lanInterface usa el placeholder lógico \"lan0\", que no crea ni renombra ninguna interfaz de red. Fija el nombre real de la NIC (p. ej. \"enp1s0\") en modules/hosts/enerbyserver.nix al provisionar; hasta entonces las reglas de firewall LAN no serán efectivas."
+      ++
+        lib.optional (lanSubnet == "192.168.1.0/24")
+          "enerbyserver: dendritic.lanSubnet usa el placeholder \"192.168.1.0/24\". Ajusta la subred LAN real (CIDR) en modules/hosts/enerbyserver.nix al provisionar; se usa como clave del export NFS de /srv/nas.";
 
     environment.systemPackages = [
       (import ../_lib/mk-ssh-welcome.nix {

@@ -6,7 +6,7 @@ let
   inherit (config.dendritic) lanInterface;
 in
 {
-  flake.modules.nixos.server-ci = { pkgs, ... }: {
+  flake.modules.nixos.server-ci = { ... }: {
     imports = [ config.flake.modules.nixos.container-docker ];
 
     services.forgejo = {
@@ -42,27 +42,18 @@ in
           # Placeholder: sustituir por el UUID real al registrar el runner en Forgejo.
           uuid = "00000000-0000-0000-0000-000000000000";
         };
+        # `host:host` es root-equivalente (acceso directo al host y al daemon
+        # Docker) y queda deshabilitado por defecto. Si algún día se necesita,
+        # habilitarlo sólo con un runner/VM/usuario dedicado aislado.
         runner.labels = [
           "docker:docker://node:24-bookworm"
-          "host:host"
         ];
       };
       secrets.server.connections.default.token_url = "/run/secrets/server/forgejo-runner-token";
       runtimes = {
         docker = true;
-        host = true;
+        host = false;
       };
-      hostPackages = with pkgs; [
-        nix
-        git
-        bash
-        coreutils
-        curl
-        gawk
-        gnused
-        nodejs
-        wget
-      ];
     };
 
     # Forgejo accesible sólo en la interfaz LAN configurada
