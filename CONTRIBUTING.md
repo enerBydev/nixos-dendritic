@@ -10,8 +10,7 @@ dev ──PR──▶ qa/staging (QA temporal) ──PR──▶ main (estable)
 hotfix/* ──PR──▶ main ──back-merge──▶ dev
 ```
 
-- `main` y `dev` son permanentes y protegidas: sin force-push, sin borrado, PR obligatorio, checks verdes y conversaciones resueltas.
-- `qa/staging` es temporal: se crea/actualiza desde `dev` para QA y se elimina tras promover a `main`.
+- `main`, `dev` y `qa/staging` están protegidas: sin force-push, PR obligatorio, checks verdes (`nix-validate` y `pr-policy`), conversaciones resueltas y `enforce_admins=true` (bloquea también pushes directos del mantenedor; todo cambio entra por PR). `main` y `dev` no permiten borrado; `qa/staging` es temporal y permite borrado (`allow_deletions=true`) para eliminarla tras promover a `main`, y se recrea desde `dev` para la siguiente QA reejecutando `./scripts/github/configure-branch-protection.sh enerBydev/nixos-dendritic` (idempotente y con verificación posterior).
 - Los PR usan **Squash merge** hacia `dev`; las promociones `qa/staging -> main`, `hotfix/* -> main` y back-merges usan **merge commit**.
 - Títulos de PR y commits siguen **Conventional Commits** (`feat(enerbydev): ...`, `fix(server): ...`, `docs: ...`).
 - Releases: `release-please` en `main` crea el PR de release y el tag `vX.Y.Z`; después `Sync Main to Dev` propone el back-merge.
