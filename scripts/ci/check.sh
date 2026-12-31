@@ -40,15 +40,19 @@ echo "== 8. Firewall del edge público (enerbyservice: sólo 80/443 TCP + 443 UD
 ./scripts/ci/check-firewall-edge.sh
 
 echo
-echo "== 9. Interfaz LAN del servidor (dendritic.lanInterface) =="
+echo "== 9. Orden Dokploy (guard raw 3000 antes del bootstrap) =="
+./scripts/ci/check-dokploy-order.sh
+
+echo
+echo "== 10. Interfaz LAN del servidor (dendritic.lanInterface) =="
 ./scripts/ci/check-lan-interface.sh
 
 echo
-echo "== 10. Hardening y exposición del servidor =="
+echo "== 11. Hardening y exposición del servidor =="
 ./scripts/ci/check-server-hardening.sh
 
 echo
-echo "== 11. Secretos (gitleaks) =="
+echo "== 12. Secretos (gitleaks) =="
 if [[ -d .git ]]; then
   gitleaks git --no-banner --redact --exit-code 1 .
 else
@@ -56,29 +60,29 @@ else
 fi
 
 echo
-echo "== 12. Lint de workflows y YAML =="
+echo "== 13. Lint de workflows y YAML =="
 actionlint -no-color .github/workflows/*.yml
 yamllint -c .yamllint.yml .github/workflows .github/ISSUE_TEMPLATE .sops.yaml
 
 echo
-echo "== 13. Inventario de hosts coherente con el flake =="
+echo "== 14. Inventario de hosts coherente con el flake =="
 ./scripts/ci/check-host-inventory.sh
 
 echo
-echo "== 14. Shell scripts =="
+echo "== 15. Shell scripts =="
 mapfile -t SHELL_SCRIPTS < <(find scripts -type f -name '*.sh' | sort)
 shellcheck "${SHELL_SCRIPTS[@]}"
 
 echo
-echo "== 15. Privacidad: sin UUIDs de hardware reales en documentación pública =="
+echo "== 16. Privacidad: sin UUIDs de hardware reales en documentación pública =="
 ./scripts/ci/check-no-hardware-uuids.sh
 
 echo
-echo "== 16. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
+echo "== 17. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
 ./scripts/ci/check-tracked-hardware.sh
 
 echo
-echo "== 17. Política de ramas y título (si hay variables de PR) =="
+echo "== 18. Política de ramas y título (si hay variables de PR) =="
 if [[ -n "${BASE_REF:-}" && -n "${HEAD_REF:-}" ]]; then
   BASE_REF="$BASE_REF" HEAD_REF="$HEAD_REF" ./scripts/ci/check-branch-policy.sh
 fi
