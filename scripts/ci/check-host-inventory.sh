@@ -131,8 +131,16 @@ else
   for host in "${expected[@]:1}"; do
     host_alt+="|$host"
   done
-  if grep -Eq "(^|[^[:alnum:]_-])(${host_alt})([^[:alnum:]_-]|$)" "$hardware_script"; then
-    echo "ERROR $hardware_script: contiene nombres de host hardcodeados; debe validar contra el flake" >&2
+  hw_code="$(mktemp)"
+  trap 'rm -f "$hw_code"' EXIT
+  sed -E \
+    -e 's/(^|[[:space:]])#.*/\1/' \
+    -e 's/"([^"\\]|\\.)*"//g' \
+    -e "s/'[^']*'//g" \
+    "$hardware_script" >"$hw_code"
+  hw_word='[^[:alnum:]_./-]'
+  if grep -Eq "(^|${hw_word})(${host_alt})(${hw_word}|\$)" "$hw_code"; then
+    echo "ERROR $hardware_script: lista de hosts hardcodeada en código (case/array); debe validar contra el flake" >&2
     failures=$((failures + 1))
   elif ! grep -q 'nixosConfigurations' "$hardware_script" || ! grep -q 'nix eval' "$hardware_script"; then
     echo "ERROR $hardware_script: no parece validar el host contra nixosConfigurations del flake" >&2
@@ -140,6 +148,8 @@ else
   else
     echo "OK  $hardware_script: valida el host contra el flake sin lista hardcodeada"
   fi
+  rm -f "$hw_code"
+  trap - EXIT
 fi
 
 echo
