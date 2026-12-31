@@ -20,7 +20,7 @@ Configuración **NixOS 26.11** en patrón **Dendritic** (`flake-parts` + `import
 
 **Git**: `user-base.nix` declara `programs.git.settings` con `user.name = "Rene Mendoza"`, `user.email = "admin@enerby.dev"` e `init.defaultBranch = "main"` (se escribe en `~/.config/git/config`). El repo `/etc/nixos` conserva además su configuración local en `.git/config` (`user.name`, `user.email`, `commit.gpgsign=false`, remotos y submódulos), que tiene prioridad en ese repo.
 
-**Almacenamiento/hibernación**: aspectos `filesystem-btrfs` (`services.btrfs.autoScrub` mensual) y `power-hibernation` (exige `boot.resumeDevice`); las plantillas de `enerbypc`, `enerbydev`, `enerbywork` y `enerbyserver` usan Btrfs + swap LUKS + `boot.resumeDevice`, y la VM real `enerbydev` tiene `boot.resumeDevice = "/dev/mapper/luks-<uuid-swap>"`. Ver [docs/public/storage-hibernation.md](docs/public/storage-hibernation.md).
+**Almacenamiento/hibernación**: aspectos `filesystem-btrfs` (`services.btrfs.autoScrub` mensual) y `power-hibernation` (exige `boot.resumeDevice`); las plantillas de `enerbypc`, `enerbydev`, `enerbywork` y `enerbyserver` usan Btrfs + swap LUKS + `boot.resumeDevice` con placeholder `/dev/mapper/luks-<uuid-swap>`, y el hardware local de cada host define el mapper real (fuera de git). Ver [docs/public/storage-hibernation.md](docs/public/storage-hibernation.md).
 
 **Bienvenida SSH dinámica:** cada host genera un paquete `ssh-welcome` con su perfil/rol/red; `zsh` lo ejecuta sólo si `$SSH_CONNECTION` está definido y con guard `SSH_WELCOME_SHOWN`. Ver [docs/public/tools.md](docs/public/tools.md).
 
@@ -75,7 +75,7 @@ sudo nixos-generate-config --show-hardware-config > /tmp/hardware.nix
 ./scripts/use-local-hardware.sh --allow-real-hardware enerbydev /tmp/hardware.nix
 ```
 
-`use-local-hardware.sh` valida el host contra el flake, avisa si falta `boot.resumeDevice` y copia el archivo a `modules/_hardware/<host>.nix` marcándolo `skip-worktree` para que el commit público siga teniendo la plantilla. `--allow-real-hardware` confirma que el hardware con UUIDs reales no se commiteará (nunca uses `git add -f`); para el runbook completo de provisión, respaldo/restauración antes de `git pull` o `git merge` y vuelta a la plantilla pública, ver [docs/public/operations.md](docs/public/operations.md#1-provisionar-un-host-nuevo-y-hardware-local). En el repo actual, `enerbydev` ya usa localmente el hardware real de la VM QEMU/LUKS/Btrfs (no está en el commit).
+`use-local-hardware.sh` valida el host contra el flake, avisa si falta `boot.resumeDevice` y copia el archivo a `modules/_hardware/<host>.nix` marcándolo `skip-worktree` para que el commit público siga teniendo la plantilla. `--allow-real-hardware` confirma que el hardware con UUIDs reales no se commiteará (nunca uses `git add -f`); para el runbook completo de provisión, respaldo/restauración antes de `git pull` o `git merge` y vuelta a la plantilla pública, ver [docs/public/operations.md](docs/public/operations.md#1-provisionar-un-host-nuevo-y-hardware-local). En el repo actual, `enerbydev` ya usa localmente su hardware real (no está en el commit).
 
 ## Ramas, CI/CD y versionado
 
@@ -131,7 +131,7 @@ Llamadas reales a `tools.classify` (OpenCode 2.6.7, modelo `opencode/jev-1.13-fr
 
 ## Limitaciones conocidas
 
-- La VM actual ejecuta la generación anterior; **no se hizo switch** a la nueva configuración multi-host en esta sesión (se validó evaluación de los 5 hosts, flake check y CI local). El `switch` a `enerbydev` con COSMIC requiere ventana de mantenimiento.
+- El host actual ejecuta la generación anterior; **no se hizo switch** a la nueva configuración multi-host en esta sesión (se validó evaluación de los 5 hosts, flake check y CI local). El `switch` a `enerbydev` con COSMIC requiere ventana de mantenimiento.
 - Las plantillas de hardware de 4 hosts son genéricas; requieren `nixos-generate-config` en cada máquina.
 - En `secrets/server/example.yaml`, Grafana (`admin_password`, `secret_key`) y la clave de firma de Harmonia son valores aleatorios reales cifrados; solo `forgejo-runner-token` queda como placeholder hasta registrar el runner. `enerbywork` y `enerbyservice` tienen `sops-nix` configurado con clave propia pero aún sin secretos declarados. Desplegar las claves age privadas en `/var/lib/sops-nix/key.txt` y crear admin de Forgejo antes de producción.
 - Dokploy es híbrido (bootstrap declarado + gestión imperativa de apps/Traefik); su panel 3000 queda restringido a Tailscale/loopback por regla raw y debe deshabilitarse tras configurar dominio.
