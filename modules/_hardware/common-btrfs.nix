@@ -8,6 +8,15 @@
 # LUKS para hibernación. Ajustar los mapper reales con `swapon -s` (por ejemplo
 # /dev/mapper/luks-<uuid>) y conservar `boot.resumeDevice` apuntando a la swap.
 #
+# Al provisionar con LUKS, conservar/añadir aquí los dispositivos del initrd:
+# boot.initrd.luks.devices."luks-root" = { device = "/dev/disk/by-uuid/<uuid-root>"; };
+# boot.initrd.luks.devices."luks-swap" = { device = "/dev/disk/by-uuid/<uuid-swap>"; keyFile = "/boot/crypto_keyfile.bin"; };
+# Ajustar fileSystems/swap/resumeDevice a los mappers reales.
+#
+# `nixos-generate-config` sí emite boot.initrd.luks.devices para los
+# filesystems sobre LUKS, pero no emite `boot.resumeDevice` ni detecta el swap
+# LUKS para reanudar: hay que fusionar ambos bloques con el hardware generado.
+#
 # Alternativa con swapfile Btrfs (en lugar de partición swap):
 #   swapDevices = [ { device = "/swap/swapfile"; size = 16384; } ]; # MiB
 #   boot.resumeDevice = "/dev/mapper/luks-<root>";
