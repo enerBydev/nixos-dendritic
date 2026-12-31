@@ -17,6 +17,7 @@ let
       firefox
       printing
       openssh
+      firewall-ssh-lan
       dev-rust
       dev-node
       dev-dotnet
@@ -31,7 +32,6 @@ let
     ]);
 
     networking.hostName = hostName;
-    networking.firewall.allowedTCPPorts = [ 22 ];
 
     home-manager.users.${userName}.imports = with config.flake.modules.homeManager; [
       gui-apps
