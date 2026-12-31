@@ -1,7 +1,10 @@
-_: {
+{
+  config,
+  ...
+}:
+{
   flake.modules.nixos.server-ci = { pkgs, ... }: {
-    virtualisation.docker.enable = true;
-    networking.firewall.checkReversePath = "loose";
+    imports = [ config.flake.modules.nixos.container-docker ];
 
     services.forgejo = {
       enable = true;
