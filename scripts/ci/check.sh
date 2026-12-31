@@ -39,7 +39,11 @@ echo "== 7. Privacidad: sin UUIDs de hardware reales en documentación pública 
 ./scripts/ci/check-no-hardware-uuids.sh
 
 echo
-echo "== 8. Política de ramas y título (si hay variables de PR) =="
+echo "== 8. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
+./scripts/ci/check-tracked-hardware.sh
+
+echo
+echo "== 9. Política de ramas y título (si hay variables de PR) =="
 if [[ -n "${BASE_REF:-}" && -n "${HEAD_REF:-}" ]]; then
   BASE_REF="$BASE_REF" HEAD_REF="$HEAD_REF" ./scripts/ci/check-branch-policy.sh
 fi
