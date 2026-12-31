@@ -1,7 +1,8 @@
 { config, ... }:
 let
   hostName = "enerbyserver";
-  hostModule = { pkgs, ... }: {
+  inherit (config.dendritic) lanInterface;
+  hostModule = { pkgs, lib, ... }: {
     imports = [
       ../_hardware/enerbyserver.nix
     ]
@@ -22,8 +23,10 @@ let
     time.timeZone = "UTC";
 
     # Cero puertos a internet: sólo tailscale0 (trusted por el aspecto tailscale)
-    # y la interfaz LAN lógica "lan0" (ajustar al nombre real de la NIC).
-    # Cada aspecto de servicio abre sus propios puertos en lan0; aquí sólo SSH.
+    # y la interfaz LAN configurada en `dendritic.lanInterface` (placeholder
+    # "lan0" hasta fijar el nombre real de la NIC al provisionar).
+    # Cada aspecto de servicio abre sus propios puertos en esa interfaz; aquí
+    # sólo SSH.
     networking = {
       inherit hostName;
       useDHCP = true;
@@ -32,9 +35,13 @@ let
         allowedTCPPorts = [ ];
         allowedUDPPorts = [ ];
         logRefusedConnections = true;
-        interfaces.lan0.allowedTCPPorts = [ 22 ];
+        interfaces.${lanInterface}.allowedTCPPorts = [ 22 ];
       };
     };
+
+    warnings =
+      lib.optional (lanInterface == "lan0")
+        "enerbyserver: dendritic.lanInterface usa el placeholder lógico \"lan0\", que no crea ni renombra ninguna interfaz de red. Fija el nombre real de la NIC (p. ej. \"enp1s0\") en modules/hosts/enerbyserver.nix al provisionar; hasta entonces las reglas de firewall LAN no serán efectivas.";
 
     environment.systemPackages = [
       (import ../_lib/mk-ssh-welcome.nix {

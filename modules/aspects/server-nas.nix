@@ -5,7 +5,7 @@
 # `anongid=100` (all_squash), así que si cambia el UID/GID hay que
 # parametrizar esos valores en `services.nfs.server.exports`.
 let
-  inherit (config.dendritic) userName;
+  inherit (config.dendritic) userName lanInterface;
 in
 {
   flake.modules.nixos.server-nas = { pkgs, ... }: {
@@ -61,24 +61,27 @@ in
       borgbackup
     ];
 
-    # Puertos NAS sólo en lan0 (y Tailscale, trusted).
-    networking.firewall.interfaces.lan0.allowedTCPPorts = [
-      139
-      445
-      111
-      2049
-      20048
-      32765
-      32769
-    ];
-    networking.firewall.interfaces.lan0.allowedUDPPorts = [
-      137
-      138
-      111
-      2049
-      20048
-      32765
-      32769
-    ];
+    # Puertos NAS sólo en la interfaz LAN configurada (`dendritic.lanInterface`)
+    # y Tailscale (trusted).
+    networking.firewall.interfaces.${lanInterface} = {
+      allowedTCPPorts = [
+        139
+        445
+        111
+        2049
+        20048
+        32765
+        32769
+      ];
+      allowedUDPPorts = [
+        137
+        138
+        111
+        2049
+        20048
+        32765
+        32769
+      ];
+    };
   };
 }
