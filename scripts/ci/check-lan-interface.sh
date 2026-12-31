@@ -97,7 +97,7 @@ check_case() {
 
   if jq -e --arg lan "$lan" '
     (.interfaces[$lan].tcp | sort) ==
-      [22, 111, 139, 445, 2049, 3000, 3001, 5000, 9090, 20048, 32765, 32769] and
+      [22, 111, 139, 445, 2049, 5000, 20048, 32765, 32769] and
     (.interfaces[$lan].udp | sort) ==
       [111, 137, 138, 2049, 20048, 32765, 32769]
   ' <<<"$case_json" >/dev/null; then

@@ -1,8 +1,4 @@
-{ config, ... }:
-let
-  inherit (config.dendritic) lanInterface;
-in
-{
+_: {
   # Stack atómico de observabilidad para enerbyserver: Prometheus + node_exporter
   # + Grafana + Loki + Alloy se despliegan juntos porque comparten datasources,
   # red local y secretos. Si en el futuro se necesita granularidad, se puede
@@ -134,13 +130,12 @@ in
       };
     };
 
-    # Grafana y Prometheus sólo en la interfaz LAN configurada
-    # (`dendritic.lanInterface`) y Tailscale (trusted).
-    networking.firewall.interfaces.${lanInterface}.allowedTCPPorts = [
-      3001
-      9090
-    ];
-
+    # Grafana (`:3001`), Prometheus (`:9090`) y Loki (`:3100`) quedan
+    # accesibles sólo por `tailscale0` (trusted, cifrado con WireGuard) y
+    # loopback; no se abren sus puertos en la interfaz LAN
+    # (`dendritic.lanInterface`) para evitar HTTP plano en la red local.
+    # Alloy→Loki y los datasources de Grafana usan `127.0.0.1`; Loki nunca se
+    # abrió en LAN.
     environment.etc."alloy/config.alloy".text = ''
       logging {
         level = "info"
