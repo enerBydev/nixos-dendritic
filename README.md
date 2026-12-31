@@ -48,7 +48,7 @@ flake.nix
 - Importar un aspecto = habilitar la característica; sin `mkEnableOption` en aspectos.
 - `hardware.nix` real no se publica: plantillas genéricas en `modules/_hardware/` y script `scripts/use-local-hardware.sh` para usar hardware real localmente con `git update-index --skip-worktree`.
 - Inputs del flake: `nixpkgs`, `flake-parts`, `import-tree`, `home-manager`, `treefmt-nix`, `sops-nix` y `nix-flatpak` (Flatpak declarativo para GeForceNOW en `enerbypc`).
-- Secretos con `sops-nix` + `age` por host en `secrets/<host>/`; claves privadas fuera del repo (`/var/lib/sops-nix/key.txt`). Ver [docs/public/secrets.md](docs/public/secrets.md).
+- Secretos con `sops-nix` + `age` por host en `secrets/<host>/` (reglas previstas en `.sops.yaml`; actualmente solo existe `secrets/server/example.yaml` y `secrets/work/`/`secrets/service/` aún no tienen archivos); claves privadas fuera del repo (`/var/lib/sops-nix/key.txt`). Ver [docs/public/secrets.md](docs/public/secrets.md).
 
 ## Inicio rápido
 
@@ -110,9 +110,9 @@ git clone --recurse-submodules git@github.com:enerBydev/nixos-dendritic.git
 git submodule update --init docs/public
 ```
 
-## Publicación remota (pendiente de credenciales)
+## Configuración remota
 
-No hay `gh`, token ni llave SSH cargada en la sesión de construcción, por lo que el repositorio quedó **completamente configurado en local** con un remoto bare de prueba (`/home/enerby/git/nixos-dendritic.git`) y repos bare para los submódulos. Para publicar:
+Los repositorios `enerBydev/nixos-dendritic` (público), `enerBydev/nixos-dendritic-docs-public` (público) y `enerBydev/nixos-dendritic-docs-internal` (privado) ya están creados en GitHub y configurados como `origin`/submódulos. Pasos de referencia para recrear o completar la configuración:
 
 1. Crear en GitHub: `enerBydev/nixos-dendritic` (público), `enerBydev/nixos-dendritic-docs-public` (público), `enerBydev/nixos-dendritic-docs-internal` (privado).
 2. En `/etc/nixos`:
@@ -120,7 +120,7 @@ No hay `gh`, token ni llave SSH cargada en la sesión de construcción, por lo q
    git remote add origin git@github.com:enerBydev/nixos-dendritic.git
    git push -u origin main dev qa/staging --tags
    ```
-3. `gh auth login` y `./scripts/github/configure-branch-protection.sh enerBydev/nixos-dendritic`.
+3. `gh auth login` y `./scripts/github/configure-branch-protection.sh enerBydev/nixos-dendritic` (si aún no se ha aplicado).
 4. Verificar Actions, Issues, Security Advisories y protección de `main`/`dev`.
 
 ## Decisiones clave (`classify`)
