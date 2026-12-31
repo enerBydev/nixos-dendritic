@@ -1,4 +1,9 @@
 { config, ... }:
+# Precondición/relación: declara secretos en `/run/secrets/server/*` que
+# consumen `server-monitoring` (grafana-admin/grafana-secret-key),
+# `server-cache` (harmonia-cache-key) y `server-ci` (forgejo-runner-token).
+# Esos servicios no se importan aquí para no invertir la dependencia: el
+# host debe importar este aspecto junto con los consumidores que use.
 {
   flake.modules.nixos.server-secrets = {
     imports = [ config.flake.modules.nixos.secrets-sops ];

@@ -1,4 +1,9 @@
 { config, ... }:
+# Precondición: requiere el aspecto `user-enerby`, que crea el usuario
+# config.dendritic.userName con UID 1000. Samba usa ese usuario y los
+# tmpfiles crean `/srv/nas` con su ownership; NFS fija `anonuid=1000` y
+# `anongid=100` (all_squash), así que si cambia el UID/GID hay que
+# parametrizar esos valores en `services.nfs.server.exports`.
 let
   inherit (config.dendritic) userName;
 in

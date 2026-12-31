@@ -1,5 +1,11 @@
-_: {
+{ config, ... }:
+# Baseline de hardening: fail2ban, AppArmor, auditd, sysctl y endurecimiento SSH.
+# Importa el aspecto `openssh` porque configura `services.openssh.settings`;
+# los hosts que usan este aspecto no necesitan importar `openssh` aparte.
+{
   flake.modules.nixos.hardening-common = { pkgs, ... }: {
+    imports = [ config.flake.modules.nixos.openssh ];
+
     services.fail2ban.enable = true;
 
     security.apparmor = {
