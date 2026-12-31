@@ -19,10 +19,11 @@ Este repositorio contiene configuración declarativa de infraestructura (NixOS, 
 
 ## Hosts y exposición
 
-- `enerbyservice`: firewall público solo 22/80/443; SSH solo por llave con fail2ban; panel Dokploy 3000 restringido a Tailscale/loopback mediante regla raw y deshabilitado tras configurar dominio.
+- `enerbyservice`: firewall público solo 22/80/443 TCP (y 443 UDP para HTTP/3); SSH solo por llave con fail2ban; panel Dokploy 3000 restringido a Tailscale/loopback mediante regla raw y deshabilitado tras configurar dominio.
 - `enerbyserver`: solo LAN/Tailscale; sin puertos a internet.
 - `enerbywork`: firewall default-deny, SSH solo por Tailscale; sin toolchains ni apps personales.
-- `enerbydev`/`enerbypc`: LAN doméstica; Tailscale solo en dev.
+- `enerbydev`: LAN doméstica + Tailscale; SSH 22 en LAN y por Tailscale.
+- `enerbypc`: LAN doméstica; único host sin Tailscale; SSH 22 en LAN.
 
 ## Respuesta
 
