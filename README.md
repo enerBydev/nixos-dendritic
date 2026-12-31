@@ -72,10 +72,10 @@ sudo nixos-rebuild build --flake .#enerbydev
 ```bash
 sudo nixos-generate-config --show-hardware-config > /tmp/hardware.nix
 # Revisar y fusionar boot/LUKS si aplica; luego:
-./scripts/use-local-hardware.sh enerbydev /tmp/hardware.nix
+./scripts/use-local-hardware.sh --allow-real-hardware enerbydev /tmp/hardware.nix
 ```
 
-`use-local-hardware.sh` copia el archivo a `modules/_hardware/<host>.nix` y marca `skip-worktree` para que el commit público siga teniendo la plantilla. En el repo actual, `enerbydev` ya usa localmente el hardware real de la VM QEMU/LUKS/Btrfs (no está en el commit).
+`use-local-hardware.sh` valida el host contra el flake, avisa si falta `boot.resumeDevice` y copia el archivo a `modules/_hardware/<host>.nix` marcándolo `skip-worktree` para que el commit público siga teniendo la plantilla. `--allow-real-hardware` confirma que el hardware con UUIDs reales no se commiteará (nunca uses `git add -f`); para el runbook completo de provisión, respaldo/restauración antes de `git pull` o `git merge` y vuelta a la plantilla pública, ver [docs/public/operations.md](docs/public/operations.md#1-provisionar-un-host-nuevo-y-hardware-local). En el repo actual, `enerbydev` ya usa localmente el hardware real de la VM QEMU/LUKS/Btrfs (no está en el commit).
 
 ## Ramas, CI/CD y versionado
 

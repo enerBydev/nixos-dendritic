@@ -22,14 +22,18 @@ while IFS= read -r -d '' entry; do
   path="${entry#*$'\t'}"
   read -r _mode oid _stage <<<"$meta"
   checked=$((checked + 1))
-  while IFS= read -r match; do
-    [[ -n "$match" ]] || continue
-    stripped="${match//$zero_uuid/}"
+  if ! blob="$(git cat-file blob "$oid")"; then
+    echo "ERROR: no se pudo leer el blob $oid de $path en el índice git." >&2
+    exit 1
+  fi
+  line_no=0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line_no=$((line_no + 1))
+    stripped="${line//$zero_uuid/}"
     if [[ "$stripped" =~ $uuid_re ]]; then
-      line_no="${match%%:*}"
       failures+=("$path:$line_no")
     fi
-  done < <(git cat-file blob "$oid" | grep -nEi "$uuid_re" || true)
+  done <<<"$blob"
 done < <(git ls-files -s -z -- ':(glob)modules/_hardware/*.nix')
 
 if ((${#failures[@]} > 0)); then

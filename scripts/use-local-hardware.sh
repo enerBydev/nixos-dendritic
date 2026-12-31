@@ -64,12 +64,13 @@ if [[ ! "$host" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
   die "Nombre de host inválido: $host"
 fi
 
-# Validación del host contra el flake (sin lista hardcodeada de hosts).
-if ! host_name="$(cd "$repo_root" && nix eval --raw ".#nixosConfigurations.${host}.config.networking.hostName" 2>/dev/null)"; then
-  die "Host desconocido o no evaluable en el flake: nixosConfigurations.${host}"
+# Validación del host contra el flake (lista de hosts sin hardcodear y sin
+# evaluar la configuración hardware local de cada host).
+if ! hosts_json="$(cd "$repo_root" && nix eval --json .#nixosConfigurations --apply 'builtins.attrNames' 2>/dev/null)"; then
+  die "No se pudo evaluar la lista de hosts del flake (nixosConfigurations)"
 fi
-if [[ -z "$host_name" ]]; then
-  die "El host $host no declara networking.hostName en el flake"
+if [[ "$hosts_json" != *"\"${host}\""* ]]; then
+  die "Host desconocido en el flake (nixosConfigurations): $host"
 fi
 
 if [[ ! -f "$src" || ! -r "$src" ]]; then
@@ -127,29 +128,29 @@ if ! git -C "$repo_root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   die "El repositorio no es un árbol de trabajo git: $repo_root"
 fi
 if ! git -C "$repo_root" ls-files --error-unmatch -- "$rel_dest" >/dev/null 2>&1; then
-  die "No existe la plantilla rastreada esperada: $rel_dest"
+  die "No existe el archivo rastreado esperado: $rel_dest"
 fi
 if [[ ! -f "$dest" ]]; then
-  die "No existe la plantilla esperada: $dest"
+  die "No existe el archivo esperado: $dest"
 fi
 
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
-backup="$tmp_dir/plantilla.nix"
+backup="$tmp_dir/contenido-previo.nix"
 cp -- "$dest" "$backup"
 
 cp -- "$src" "$dest"
 
 if ! git -C "$repo_root" update-index --skip-worktree -- "$rel_dest"; then
   cp -- "$backup" "$dest"
-  die "No se pudo activar skip-worktree en $rel_dest; se restauró la plantilla."
+  die "No se pudo activar skip-worktree en $rel_dest; se restauró el contenido previo."
 fi
 
 status_line="$(git -C "$repo_root" ls-files -v -- "$rel_dest")"
 if [[ "${status_line:0:1}" != "S" ]]; then
   cp -- "$backup" "$dest"
   git -C "$repo_root" update-index --no-skip-worktree -- "$rel_dest" >/dev/null 2>&1 || true
-  die "skip-worktree no quedó activo en $rel_dest (git ls-files -v: '${status_line}'); se restauró la plantilla."
+  die "skip-worktree no quedó activo en $rel_dest (git ls-files -v: '${status_line}'); se restauró el contenido previo."
 fi
 
 echo "Hardware local instalado en $dest"
