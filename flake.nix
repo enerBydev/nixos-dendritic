@@ -28,6 +28,9 @@
 
     nix-flatpak = {
       url = "github:gmodena/nix-flatpak";
+      # Sin `inputs.nixpkgs.follows = "nixpkgs"`: el flake upstream no declara
+      # inputs (verificado en `flake.lock`), y añadir un follows rompería el
+      # lock actual.
     };
   };
 
