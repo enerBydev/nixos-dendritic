@@ -4,9 +4,11 @@
 # Se asume BIOS/GRUB + ext4 por compatibilidad con VPS; ajustar al proveedor.
 { lib, ... }:
 {
-  boot.loader.grub.enable = lib.mkDefault true;
-  boot.loader.grub.device = lib.mkDefault "/dev/vda";
-  boot.loader.grub.useOSProber = lib.mkDefault false;
+  boot.loader.grub = {
+    enable = lib.mkDefault true;
+    device = lib.mkDefault "/dev/vda";
+    useOSProber = lib.mkDefault false;
+  };
 
   fileSystems."/" = {
     device = lib.mkDefault "/dev/vda1";

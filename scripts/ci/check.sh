@@ -7,17 +7,25 @@ echo "== 1. Formato (treefmt) =="
 nix fmt -- --ci
 
 echo
-echo "== 2. Flake check sin construir =="
+echo "== 2. Lint Nix (statix) =="
+statix check modules
+
+echo
+echo "== 3. Código muerto Nix (deadnix) =="
+deadnix --fail modules
+
+echo
+echo "== 4. Flake check sin construir =="
 nix flake check --no-build
 
 echo
-echo "== 3. Evaluación de los 5 hosts (drvPath) =="
+echo "== 5. Evaluación de los 5 hosts (drvPath) =="
 nix eval --json .#nixosConfigurations \
   --apply 'cfgs: builtins.mapAttrs (_host: cfg: cfg.config.system.build.toplevel.drvPath) cfgs' \
   | jq -r 'to_entries[] | "\(.key)\t\(.value)"' | sort
 
 echo
-echo "== 4. Secretos (gitleaks) =="
+echo "== 6. Secretos (gitleaks) =="
 if [[ -d .git ]]; then
   gitleaks git --no-banner --redact --exit-code 1 .
 else
@@ -25,29 +33,29 @@ else
 fi
 
 echo
-echo "== 5. Lint de workflows y YAML =="
+echo "== 7. Lint de workflows y YAML =="
 actionlint -no-color .github/workflows/*.yml
 yamllint -c .yamllint.yml .github/workflows .github/ISSUE_TEMPLATE .sops.yaml
 
 echo
-echo "== 6. Inventario de hosts coherente con el flake =="
+echo "== 8. Inventario de hosts coherente con el flake =="
 ./scripts/ci/check-host-inventory.sh
 
 echo
-echo "== 7. Shell scripts =="
+echo "== 9. Shell scripts =="
 mapfile -t SHELL_SCRIPTS < <(find scripts -type f -name '*.sh' | sort)
 shellcheck "${SHELL_SCRIPTS[@]}"
 
 echo
-echo "== 8. Privacidad: sin UUIDs de hardware reales en documentación pública =="
+echo "== 10. Privacidad: sin UUIDs de hardware reales en documentación pública =="
 ./scripts/ci/check-no-hardware-uuids.sh
 
 echo
-echo "== 9. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
+echo "== 11. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
 ./scripts/ci/check-tracked-hardware.sh
 
 echo
-echo "== 10. Política de ramas y título (si hay variables de PR) =="
+echo "== 12. Política de ramas y título (si hay variables de PR) =="
 if [[ -n "${BASE_REF:-}" && -n "${HEAD_REF:-}" ]]; then
   BASE_REF="$BASE_REF" HEAD_REF="$HEAD_REF" ./scripts/ci/check-branch-policy.sh
 fi
