@@ -5,7 +5,7 @@
 # `anongid=100` (all_squash), así que si cambia el UID/GID hay que
 # parametrizar esos valores en `services.nfs.server.exports`.
 let
-  inherit (config.dendritic) userName lanInterface;
+  inherit (config.dendritic) userName lanInterface lanSubnet;
 in
 {
   flake.modules.nixos.server-nas = { pkgs, ... }: {
@@ -43,8 +43,9 @@ in
       statdPort = 32765;
       exports = {
         "/srv/nas" = {
-          # Ajustar a la subred LAN real del homelab.
-          "192.168.0.0/16" = [
+          # Subred LAN parametrizada en `dendritic.lanSubnet` (placeholder
+          # seguro "192.168.1.0/24" hasta fijar la LAN real al provisionar).
+          "${lanSubnet}" = [
             "rw"
             "sync"
             "no_subtree_check"

@@ -24,6 +24,19 @@
       '';
     };
 
+    lanSubnet = lib.mkOption {
+      type = lib.types.str;
+      default = "192.168.1.0/24";
+      description = ''
+        Subred LAN real del homelab en notación CIDR, usada como clave del
+        export NFS de `/srv/nas` en `server-nas`. `"192.168.1.0/24"` es un
+        placeholder seguro (subred /24 típica, no toda la RFC1918) para que
+        la plantilla pública evalúe sin datos reales; al provisionar debe
+        ajustarse a la subred LAN real (p. ej. `"10.20.30.0/24"`) o
+        sobreescribirse en `modules/hosts/enerbyserver.nix`.
+      '';
+    };
+
     userDescription = lib.mkOption {
       type = lib.types.str;
       default = "enerby";
