@@ -2,6 +2,17 @@
   config,
   ...
 }:
+# Bootstrap híbrido e imperativo de Dokploy v0.31.13 en enerbyservice:
+# - El instalador oficial se fija por hash SHA-256 (pkgs.fetchurl) y se ejecuta
+#   como oneshot idempotente sólo si el servicio Swarm `dokploy` no existe.
+# - Requiere red en el primer arranque y confía en el script oficial de
+#   terceros (riesgo de supply-chain mitigado por el hash pineado).
+# - NixOS gestiona Docker, firewall y hardening; Dokploy gestiona sus
+#   contenedores y Traefik de forma imperativa.
+# - Actualizar Dokploy requiere revisar el nuevo instalador, su hash y las
+#   notas de versión de Dokploy.
+# dokploy-bootstrap y dokploy-firewall-guard se mantienen cohesionados en este
+# aspecto porque el firewall protege el panel publicado por el bootstrap.
 {
   flake.modules.nixos.edge-dokploy =
     { pkgs, ... }:
