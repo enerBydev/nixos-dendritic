@@ -15,44 +15,50 @@
 #   donde <n> = `btrfs inspect-internal map-swapfile -r /swap/swapfile`
 { lib, ... }:
 {
-  boot.loader.systemd-boot.enable = lib.mkDefault true;
-  boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
+  boot = {
+    loader = {
+      systemd-boot.enable = lib.mkDefault true;
+      efi.canTouchEfiVariables = lib.mkDefault true;
+    };
+    resumeDevice = lib.mkDefault "/dev/mapper/luks-swap";
+  };
 
-  fileSystems."/" = {
-    device = lib.mkDefault "/dev/mapper/luks-root";
-    fsType = lib.mkDefault "btrfs";
-    options = lib.mkDefault [
-      "subvol=@"
-      "compress=zstd"
-      "noatime"
-    ];
-  };
-  fileSystems."/home" = {
-    device = lib.mkDefault "/dev/mapper/luks-root";
-    fsType = lib.mkDefault "btrfs";
-    options = lib.mkDefault [
-      "subvol=@home"
-      "compress=zstd"
-      "noatime"
-    ];
-  };
-  fileSystems."/nix" = {
-    device = lib.mkDefault "/dev/mapper/luks-root";
-    fsType = lib.mkDefault "btrfs";
-    options = lib.mkDefault [
-      "subvol=@nix"
-      "compress=zstd"
-      "noatime"
-    ];
-  };
-  fileSystems."/boot" = {
-    device = lib.mkDefault "/dev/disk/by-label/boot";
-    fsType = lib.mkDefault "vfat";
-    options = lib.mkDefault [ "umask=0077" ];
+  fileSystems = {
+    "/" = {
+      device = lib.mkDefault "/dev/mapper/luks-root";
+      fsType = lib.mkDefault "btrfs";
+      options = lib.mkDefault [
+        "subvol=@"
+        "compress=zstd"
+        "noatime"
+      ];
+    };
+    "/home" = {
+      device = lib.mkDefault "/dev/mapper/luks-root";
+      fsType = lib.mkDefault "btrfs";
+      options = lib.mkDefault [
+        "subvol=@home"
+        "compress=zstd"
+        "noatime"
+      ];
+    };
+    "/nix" = {
+      device = lib.mkDefault "/dev/mapper/luks-root";
+      fsType = lib.mkDefault "btrfs";
+      options = lib.mkDefault [
+        "subvol=@nix"
+        "compress=zstd"
+        "noatime"
+      ];
+    };
+    "/boot" = {
+      device = lib.mkDefault "/dev/disk/by-label/boot";
+      fsType = lib.mkDefault "vfat";
+      options = lib.mkDefault [ "umask=0077" ];
+    };
   };
 
   swapDevices = lib.mkDefault [
     { device = "/dev/mapper/luks-swap"; }
   ];
-  boot.resumeDevice = lib.mkDefault "/dev/mapper/luks-swap";
 }

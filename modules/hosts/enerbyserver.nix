@@ -19,19 +19,21 @@ let
       user-enerby
     ]);
 
-    networking.hostName = hostName;
-    networking.useDHCP = true;
     time.timeZone = "UTC";
 
     # Cero puertos a internet: sólo tailscale0 (trusted por el aspecto tailscale)
     # y la interfaz LAN lógica "lan0" (ajustar al nombre real de la NIC).
     # Cada aspecto de servicio abre sus propios puertos en lan0; aquí sólo SSH.
-    networking.firewall = {
-      enable = true;
-      allowedTCPPorts = [ ];
-      allowedUDPPorts = [ ];
-      logRefusedConnections = true;
-      interfaces.lan0.allowedTCPPorts = [ 22 ];
+    networking = {
+      inherit hostName;
+      useDHCP = true;
+      firewall = {
+        enable = true;
+        allowedTCPPorts = [ ];
+        allowedUDPPorts = [ ];
+        logRefusedConnections = true;
+        interfaces.lan0.allowedTCPPorts = [ 22 ];
+      };
     };
 
     environment.systemPackages = [
