@@ -1,0 +1,58 @@
+# Módulo común de hardware Btrfs para los hosts con disco raíz LUKS + Btrfs.
+#
+# No se importa automáticamente (import-tree ignora rutas con `_`); cada
+# plantilla `modules/_hardware/<host>.nix` decide importarlo y puede
+# sobrescribir cualquier valor con datos reales (UUIDs, labels, dispositivos).
+#
+# Esquema previsto: Btrfs (subvolúmenes @, @home, @nix) + swap en partición
+# LUKS para hibernación. Ajustar los mapper reales con `swapon -s` (por ejemplo
+# /dev/mapper/luks-<uuid>) y conservar `boot.resumeDevice` apuntando a la swap.
+#
+# Alternativa con swapfile Btrfs (en lugar de partición swap):
+#   swapDevices = [ { device = "/swap/swapfile"; size = 16384; } ]; # MiB
+#   boot.resumeDevice = "/dev/mapper/luks-<root>";
+#   boot.kernelParams = [ "resume_offset=<n>" ];
+#   donde <n> = `btrfs inspect-internal map-swapfile -r /swap/swapfile`
+{ lib, ... }:
+{
+  boot.loader.systemd-boot.enable = lib.mkDefault true;
+  boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
+
+  fileSystems."/" = {
+    device = lib.mkDefault "/dev/mapper/luks-root";
+    fsType = lib.mkDefault "btrfs";
+    options = lib.mkDefault [
+      "subvol=@"
+      "compress=zstd"
+      "noatime"
+    ];
+  };
+  fileSystems."/home" = {
+    device = lib.mkDefault "/dev/mapper/luks-root";
+    fsType = lib.mkDefault "btrfs";
+    options = lib.mkDefault [
+      "subvol=@home"
+      "compress=zstd"
+      "noatime"
+    ];
+  };
+  fileSystems."/nix" = {
+    device = lib.mkDefault "/dev/mapper/luks-root";
+    fsType = lib.mkDefault "btrfs";
+    options = lib.mkDefault [
+      "subvol=@nix"
+      "compress=zstd"
+      "noatime"
+    ];
+  };
+  fileSystems."/boot" = {
+    device = lib.mkDefault "/dev/disk/by-label/boot";
+    fsType = lib.mkDefault "vfat";
+    options = lib.mkDefault [ "umask=0077" ];
+  };
+
+  swapDevices = lib.mkDefault [
+    { device = "/dev/mapper/luks-swap"; }
+  ];
+  boot.resumeDevice = lib.mkDefault "/dev/mapper/luks-swap";
+}
