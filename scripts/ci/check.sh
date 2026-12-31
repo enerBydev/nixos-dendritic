@@ -44,7 +44,11 @@ echo "== 9. Interfaz LAN del servidor (dendritic.lanInterface) =="
 ./scripts/ci/check-lan-interface.sh
 
 echo
-echo "== 10. Secretos (gitleaks) =="
+echo "== 10. Hardening y exposición del servidor =="
+./scripts/ci/check-server-hardening.sh
+
+echo
+echo "== 11. Secretos (gitleaks) =="
 if [[ -d .git ]]; then
   gitleaks git --no-banner --redact --exit-code 1 .
 else
@@ -52,29 +56,29 @@ else
 fi
 
 echo
-echo "== 11. Lint de workflows y YAML =="
+echo "== 12. Lint de workflows y YAML =="
 actionlint -no-color .github/workflows/*.yml
 yamllint -c .yamllint.yml .github/workflows .github/ISSUE_TEMPLATE .sops.yaml
 
 echo
-echo "== 12. Inventario de hosts coherente con el flake =="
+echo "== 13. Inventario de hosts coherente con el flake =="
 ./scripts/ci/check-host-inventory.sh
 
 echo
-echo "== 13. Shell scripts =="
+echo "== 14. Shell scripts =="
 mapfile -t SHELL_SCRIPTS < <(find scripts -type f -name '*.sh' | sort)
 shellcheck "${SHELL_SCRIPTS[@]}"
 
 echo
-echo "== 14. Privacidad: sin UUIDs de hardware reales en documentación pública =="
+echo "== 15. Privacidad: sin UUIDs de hardware reales en documentación pública =="
 ./scripts/ci/check-no-hardware-uuids.sh
 
 echo
-echo "== 15. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
+echo "== 16. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
 ./scripts/ci/check-tracked-hardware.sh
 
 echo
-echo "== 16. Política de ramas y título (si hay variables de PR) =="
+echo "== 17. Política de ramas y título (si hay variables de PR) =="
 if [[ -n "${BASE_REF:-}" && -n "${HEAD_REF:-}" ]]; then
   BASE_REF="$BASE_REF" HEAD_REF="$HEAD_REF" ./scripts/ci/check-branch-policy.sh
 fi
