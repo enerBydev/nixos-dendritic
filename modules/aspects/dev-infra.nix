@@ -4,9 +4,9 @@ let
 in
 {
   flake.modules.nixos.dev-infra = {
-    virtualisation.docker.enable = true;
+    imports = [ config.flake.modules.nixos.container-docker ];
+
     virtualisation.libvirtd.enable = true;
-    networking.firewall.checkReversePath = "loose";
 
     programs.virt-manager.enable = true;
 
