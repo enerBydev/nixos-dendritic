@@ -11,3 +11,20 @@ updates:
     commit-message:
       prefix: ci
       include: scope
+
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: weekly
+    target-branch: dev
+    labels:
+      - dependencies
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      # docs/internal es un repositorio privado de una cuenta personal:
+      # Dependabot solo puede recibir acceso a repos privados de una
+      # organización, o mediante un registry git con token de Dependabot
+      # (no configurado). Se actualiza manualmente; docs/public sí entra.
+      - dependency-name: "docs/internal"
