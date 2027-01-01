@@ -121,7 +121,7 @@ Los repositorios `enerBydev/nixos-dendritic` (público), `enerBydev/nixos-dendri
    git push -u origin main dev qa/staging --tags
    ```
 3. `gh auth login` y `./scripts/github/configure-branch-protection.sh enerBydev/nixos-dendritic` (idempotente; aplica y verifica settings, labels y protección de `main`, `dev` y `qa/staging`; ya ejecutado en el repo principal).
-4. Verificar Actions, Issues, Security Advisories y protección de `main`/`dev`/`qa/staging` (el script ya lo comprueba; comandos `gh api` en `docs/public/ci-cd.md`). La protección de rama de los repositorios de documentación queda pendiente (issue #39).
+4. Verificar Actions, Issues, Security Advisories y protección de `main`/`dev`/`qa/staging` (el script ya lo comprueba; comandos `gh api` en `docs/public/ci-cd.md`). El secret `RELEASE_PLEASE_TOKEN` está configurado en el repo principal (2026-12-31; sin valor en el repositorio) y `release-please.yml`/`sync-main-to-dev.yml` fallan rápido si falta, sin fallback a `GITHUB_TOKEN`; se recomienda sustituirlo por un PAT fine-grained (`contents: write`, `pull-requests: write`) o token de GitHub App y rotarlo. La protección de rama de los repositorios de documentación queda pendiente (issue #39) y la verificación end-to-end de release-please/back-merge también (issues #30–#32).
 
 ## Decisiones clave (`classify`)
 
