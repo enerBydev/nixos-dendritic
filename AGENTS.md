@@ -26,7 +26,9 @@ Usuario interactivo único: `enerby`.
 5. **Ramas**: `main` estable, `dev` integración, `qa/staging` QA temporal.
    Ramas de trabajo: `feature/*`, `fix/*`, `docs/*`, `ci/*`, `test/*`,
    `chore/*`, `hotfix/*`. Abrir PR a `dev`; `dev -> qa/staging -> main` sólo
-   tras checks verdes; `hotfix/* -> main` y back-merge a `dev`.
+   tras checks verdes; `hotfix/* -> main` y back-merge automático a `dev` vía
+   `sync-main-to-dev.yml` (push a `main` o release; conflictos fallan con
+   issue `ci` y job summary sin rama vacía).
 6. **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`, `chore:`…),
    firmados idealmente con SSH/GPG; no reescribir ramas protegidas.
 7. **Chequeos obligatorios antes de PR**:

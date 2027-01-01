@@ -13,7 +13,7 @@ hotfix/* ──PR──▶ main ──back-merge──▶ dev
 - `main`, `dev` y `qa/staging` están protegidas: sin force-push, PR obligatorio, checks verdes (`nix-validate` y `pr-policy`), conversaciones resueltas y `enforce_admins=true` (bloquea también pushes directos del mantenedor; todo cambio entra por PR). `main` y `dev` no permiten borrado; `qa/staging` es temporal y permite borrado (`allow_deletions=true`) para eliminarla tras promover a `main`, y se recrea desde `dev` para la siguiente QA reejecutando `./scripts/github/configure-branch-protection.sh enerBydev/nixos-dendritic` (idempotente y con verificación posterior).
 - Los PR usan **Squash merge** hacia `dev`; las promociones `qa/staging -> main`, `hotfix/* -> main` y back-merges usan **merge commit**.
 - Títulos de PR y commits siguen **Conventional Commits** (`feat(enerbydev): ...`, `fix(server): ...`, `docs: ...`).
-- Releases: `release-please` en `main` crea el PR de release y el tag `vX.Y.Z`; después `Sync Main to Dev` propone el back-merge.
+- Releases: `release-please` en `main` crea el PR de release y el tag `vX.Y.Z`; después `Sync Main to Dev` propone el back-merge. El back-merge también se dispara automáticamente con cada `push` a `main` (por ejemplo, al mergear `hotfix/*`) y puede lanzarse a mano con `workflow_dispatch` (tag opcional; vacío sincroniza el `main` actual) usando `scripts/github/sync-main-to-dev.sh`. Si hay conflictos, el workflow falla sin empujar una rama vacía, publica un job summary y abre/comenta un issue con label `ci` con los archivos y pasos de resolución; la limpieza posterior borra ramas `sync/main-to-dev-*` ya fusionadas sin PR abierto.
 
 ## Desarrollo local
 
