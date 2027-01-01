@@ -35,11 +35,6 @@ if ! command -v gh >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! command -v jq >/dev/null 2>&1; then
-  echo "ERROR: falta jq." >&2
-  exit 1
-fi
-
 if ! gh auth status >/dev/null 2>&1; then
   echo "ERROR: gh no está autenticado. Ejecuta 'gh auth login'." >&2
   exit 1
