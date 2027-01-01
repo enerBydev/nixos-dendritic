@@ -35,6 +35,10 @@ Usuario interactivo único: `enerby`.
    los rulesets por rama exigen PR con checks strict `nix-validate`/`pr-policy`,
    bloquean force-push y aplican el método de merge (`dev`: squash;
    `main`/`qa/staging`: merge commit) sin bypass para admin.
+   `docs/public` tiene CI propio `Docs CI` (`docs-validate`) y ruleset
+   `proteccion-docs-main` (PR, merge commit, `docs-validate` strict); `docs-internal`
+   usa el mismo CI con `--private` y su branch protection está limitada por el plan
+   gratuito (HTTP 403), documentado en `docs/public/ci-cd.md`.
 6. **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`, `chore:`…),
    firmados idealmente con SSH/GPG; no reescribir ramas protegidas.
 7. **Chequeos obligatorios antes de PR**:
