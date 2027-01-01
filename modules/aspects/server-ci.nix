@@ -46,6 +46,10 @@
           "docker:docker://node:24-bookworm"
         ];
       };
+      # El módulo NixOS de forgejo-runner transforma cada ruta de `secrets`
+      # en `LoadCredential=<ruta-con-__>:<archivo>` y la sustituye en la
+      # configuración; el servicio es DynamicUser, así que el secreto
+      # root:root 0400 lo abre systemd (root), no el runner directamente.
       secrets.server.connections.default.token_url = "/run/secrets/server/forgejo-runner-token";
       runtimes = {
         docker = true;
