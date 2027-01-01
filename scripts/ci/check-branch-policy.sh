@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Política de ramas del repo:
-#   feature/fix/docs/... -> dev
+#   feature|fix|docs|style|refactor|perf|test|build|ci|chore|experiment|dependabot/* -> dev
+#   sync/main-to-dev-*   -> dev (back-merge)
 #   dev                  -> qa/staging (QA temporal)
 #   qa/staging           -> main (estable)
 #   hotfix/*             -> main (y back-merge main -> dev)
-#   release-please--*    -> main (bot de versionado)
+#   release-please--branches--main* -> main (bot de versionado)
 set -euo pipefail
 
 base="${BASE_REF:?BASE_REF no definido}"
@@ -30,6 +31,8 @@ if [[ "$head" =~ $pattern ]]; then
   echo "OK política de ramas: $head -> $base"
 else
   echo "ERROR: combinación de ramas no permitida: '$head -> $base'." >&2
-  echo "Flujo permitido: feature|fix|docs|ci|test|chore/* -> dev; dev -> qa/staging; qa/staging -> main; hotfix/* -> main; release-please--* -> main." >&2
+  echo "Flujo permitido:" >&2
+  echo "  dev <- feature|fix|docs|style|refactor|perf|test|build|ci|chore|experiment|dependabot/* o sync/main-to-dev-*" >&2
+  echo "  qa/staging <- dev; main <- qa/staging|hotfix/*|release-please--branches--main*" >&2
   exit 1
 fi
