@@ -64,7 +64,11 @@ echo "== 14. Acceso interno del servidor (paneles sólo Tailscale/loopback) =="
 ./scripts/ci/check-server-access.sh
 
 echo
-echo "== 15. Secretos (gitleaks) =="
+echo "== 15. Consumidores de secretos (LoadCredential/permisos) =="
+./scripts/ci/check-secret-consumers.sh
+
+echo
+echo "== 16. Secretos (gitleaks) =="
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   gitleaks git --no-banner --redact --exit-code 1 .
 else
@@ -72,37 +76,37 @@ else
 fi
 
 echo
-echo "== 16. Lint de workflows y YAML =="
+echo "== 17. Lint de workflows y YAML =="
 actionlint -no-color .github/workflows/*.yml
 yamllint -c .yamllint.yml .github/workflows .github/ISSUE_TEMPLATE .github/dependabot.yml .sops.yaml
 
 echo
-echo "== 17. Configuración de CI (CODEOWNERS, pins SHA, JSON release) =="
+echo "== 18. Configuración de CI (CODEOWNERS, pins SHA, JSON release) =="
 ./scripts/ci/check-ci-config.sh
 
 echo
-echo "== 18. Consistencia de labels de GitHub (plantillas/Dependabot vs script) =="
+echo "== 19. Consistencia de labels de GitHub (plantillas/Dependabot vs script) =="
 ./scripts/ci/check-github-labels.sh
 
 echo
-echo "== 19. Inventario de hosts coherente con el flake =="
+echo "== 20. Inventario de hosts coherente con el flake =="
 ./scripts/ci/check-host-inventory.sh
 
 echo
-echo "== 20. Shell scripts =="
+echo "== 21. Shell scripts =="
 mapfile -t SHELL_SCRIPTS < <(find scripts -type f -name '*.sh' | sort)
 shellcheck "${SHELL_SCRIPTS[@]}"
 
 echo
-echo "== 21. Privacidad: sin UUIDs de hardware reales en documentación pública =="
+echo "== 22. Privacidad: sin UUIDs de hardware reales en documentación pública =="
 ./scripts/ci/check-no-hardware-uuids.sh
 
 echo
-echo "== 22. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
+echo "== 23. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
 ./scripts/ci/check-tracked-hardware.sh
 
 echo
-echo "== 23. Política de ramas y título (si hay variables de PR) =="
+echo "== 24. Política de ramas y título (si hay variables de PR) =="
 if [[ -n "${BASE_REF:-}" && -n "${HEAD_REF:-}" ]]; then
   BASE_REF="$BASE_REF" HEAD_REF="$HEAD_REF" ./scripts/ci/check-branch-policy.sh
 fi
