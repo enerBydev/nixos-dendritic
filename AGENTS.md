@@ -24,14 +24,17 @@ Usuario interactivo único: `enerby`.
 4. **Idioma**: documentación y mensajes de commit en español; nombres de
    archivos, opciones y ramas en inglés/kebab-case.
 5. **Ramas**: `main` estable, `dev` integración, `qa/staging` QA temporal.
-   Ramas de trabajo: `feature/*`, `fix/*`, `docs/*`, `ci/*`, `test/*`,
-   `chore/*`, `hotfix/*`. Abrir PR a `dev`; `dev -> qa/staging -> main` sólo
-   tras checks verdes; `hotfix/* -> main` y back-merge automático a `dev` vía
-   `sync-main-to-dev.yml` (push a `main` o release; conflictos fallan con
-   issue `ci` y job summary sin rama vacía). Los rulesets por rama exigen PR
-   con checks strict `nix-validate`/`pr-policy`, bloquean force-push y aplican
-   el método de merge (`dev`: squash; `main`/`qa/staging`: merge commit) sin
-   bypass para admin.
+   Ramas de trabajo hacia `dev`: `feature/*`, `fix/*`, `docs/*`, `style/*`,
+   `refactor/*`, `perf/*`, `test/*`, `build/*`, `ci/*`, `chore/*`,
+   `experiment/*`, `dependabot/*` y `sync/main-to-dev-*` (back-merge);
+   `hotfix/*` y `release-please--branches--main*` van a `main`. Abrir PR a `dev`;
+   `dev -> qa/staging -> main` sólo tras checks verdes; `hotfix/* -> main` y
+   back-merge automático a `dev` vía `sync-main-to-dev.yml` (push a `main` o
+   release; conflictos fallan con issue `ci` y job summary sin rama vacía).
+   `scripts/ci/check-branch-policy.sh`/`pr-policy.yml` validan la topología;
+   los rulesets por rama exigen PR con checks strict `nix-validate`/`pr-policy`,
+   bloquean force-push y aplican el método de merge (`dev`: squash;
+   `main`/`qa/staging`: merge commit) sin bypass para admin.
 6. **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`, `chore:`…),
    firmados idealmente con SSH/GPG; no reescribir ramas protegidas.
 7. **Chequeos obligatorios antes de PR**:
