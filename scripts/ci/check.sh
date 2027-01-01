@@ -77,24 +77,28 @@ actionlint -no-color .github/workflows/*.yml
 yamllint -c .yamllint.yml .github/workflows .github/ISSUE_TEMPLATE .github/dependabot.yml .sops.yaml
 
 echo
-echo "== 17. Inventario de hosts coherente con el flake =="
+echo "== 17. Consistencia de labels de GitHub (plantillas/Dependabot vs script) =="
+./scripts/ci/check-github-labels.sh
+
+echo
+echo "== 18. Inventario de hosts coherente con el flake =="
 ./scripts/ci/check-host-inventory.sh
 
 echo
-echo "== 18. Shell scripts =="
+echo "== 19. Shell scripts =="
 mapfile -t SHELL_SCRIPTS < <(find scripts -type f -name '*.sh' | sort)
 shellcheck "${SHELL_SCRIPTS[@]}"
 
 echo
-echo "== 19. Privacidad: sin UUIDs de hardware reales en documentación pública =="
+echo "== 20. Privacidad: sin UUIDs de hardware reales en documentación pública =="
 ./scripts/ci/check-no-hardware-uuids.sh
 
 echo
-echo "== 20. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
+echo "== 21. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
 ./scripts/ci/check-tracked-hardware.sh
 
 echo
-echo "== 21. Política de ramas y título (si hay variables de PR) =="
+echo "== 22. Política de ramas y título (si hay variables de PR) =="
 if [[ -n "${BASE_REF:-}" && -n "${HEAD_REF:-}" ]]; then
   BASE_REF="$BASE_REF" HEAD_REF="$HEAD_REF" ./scripts/ci/check-branch-policy.sh
 fi
