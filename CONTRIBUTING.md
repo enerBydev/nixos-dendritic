@@ -5,12 +5,15 @@ Gracias por contribuir a `nixos-dendritic`. Este repositorio gestiona cinco host
 ## Flujo de ramas
 
 ```text
-feature/*, fix/*, docs/*, ci/*, test/*, chore/* ──PR──▶ dev
+feature/*, fix/*, docs/*, style/*, refactor/*, perf/*, test/*, build/*, ci/*, chore/*,
+experiment/*, dependabot/* y sync/main-to-dev-* ──PR──▶ dev
 dev ──PR──▶ qa/staging (QA temporal) ──PR──▶ main (estable)
 hotfix/* ──PR──▶ main ──back-merge──▶ dev
+release-please--branches--main* ──PR──▶ main
 ```
 
 - `main`, `dev` y `qa/staging` están protegidas con rulesets de repositorio activos (`proteccion-main`, `proteccion-dev`, `proteccion-qa-staging`): sin force-push (`non_fast_forward`), PR obligatorio, checks strict `nix-validate` y `pr-policy` (GitHub Actions, `integration_id=15368`), conversaciones resueltas, `required_approving_review_count=0` y `bypass_actors=[]` (sin bypass para admin; todo cambio entra por PR). `main` y `dev` bloquean borrado (`deletion`); `qa/staging` no incluye `deletion` por ser temporal, para poder eliminarla tras promover a `main`; al recrearla se reejecuta `./scripts/github/configure-branch-protection.sh enerBydev/nixos-dendritic` (idempotente, verifica los rulesets activos antes de retirar la protección clásica antigua y verifica la configuración final). La protección clásica está retirada (404).
+- La topología se valida en CI con `scripts/ci/check-branch-policy.sh` (`pr-policy.yml`): hacia `dev` se permiten `feature/*`, `fix/*`, `docs/*`, `style/*`, `refactor/*`, `perf/*`, `test/*`, `build/*`, `ci/*`, `chore/*`, `experiment/*`, `dependabot/*` y `sync/main-to-dev-*`; `qa/staging` solo recibe `dev`; `main` solo recibe `qa/staging`, `hotfix/*` o `release-please--branches--main*`.
 - El método de merge está impuesto técnicamente por rama en los rulesets: **Squash merge** hacia `dev` (`allowed_merge_methods: ["squash"]`) y **merge commit** hacia `main` y `qa/staging` (`["merge"]`) para las promociones `qa/staging -> main`, `hotfix/* -> main` y back-merges.
 - Títulos de PR y commits siguen **Conventional Commits** (`feat(enerbydev): ...`, `fix(server): ...`, `docs: ...`).
 - Releases: `release-please` en `main` crea el PR de release y el tag `vX.Y.Z`; después `Sync Main to Dev` propone el back-merge. El back-merge también se dispara automáticamente con cada `push` a `main` (por ejemplo, al mergear `hotfix/*`) y puede lanzarse a mano con `workflow_dispatch` (tag opcional; vacío sincroniza el `main` actual) usando `scripts/github/sync-main-to-dev.sh`. Si hay conflictos, el workflow falla sin empujar una rama vacía, publica un job summary y abre/comenta un issue con label `ci` con los archivos y pasos de resolución; la limpieza posterior borra ramas `sync/main-to-dev-*` ya fusionadas sin PR abierto.

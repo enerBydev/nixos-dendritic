@@ -32,10 +32,10 @@ body:
     attributes:
       label: Seguridad
       options:
-        - label: El cambio no requiere abrir puertos a internet
-          required: false
-        - label: El cambio no afecta secretos ni claves de sops-nix
-          required: false
+        - label: Confirmo que el cambio no requiere abrir puertos a internet
+          required: true
+        - label: Confirmo que el cambio no afecta secretos ni claves de sops-nix
+          required: true
         - label: He revisado que no se añaden apps GUI a hosts headless
           required: true
         - label: He documentado en el PR cualquier puerto, firewall o secreto afectado
