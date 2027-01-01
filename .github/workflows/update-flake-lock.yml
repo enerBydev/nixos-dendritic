@@ -1,0 +1,49 @@
+name: Update Flake Lock
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-flake-lock
+  cancel-in-progress: false
+
+jobs:
+  update-flake-lock:
+    name: Actualizar flake.lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+    steps:
+      - name: Comprobar RELEASE_PLEASE_TOKEN
+        env:
+          RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${RELEASE_PLEASE_TOKEN:-}" ]]; then
+            echo "::error::Falta el secret RELEASE_PLEASE_TOKEN en el repositorio." >&2
+            echo "Configura un PAT fine-grained con permisos contents: write y pull-requests: write, o un token de GitHub App, como secret RELEASE_PLEASE_TOKEN." >&2
+            echo "No se usa GITHUB_TOKEN a propósito: los eventos que genera no disparan CI/PR Policy en el PR de actualización." >&2
+            exit 1
+          fi
+
+      - name: Checkout dev
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          persist-credentials: true
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Actualizar flake.lock y proponer PR
+        run: ./scripts/github/update-flake-lock.sh

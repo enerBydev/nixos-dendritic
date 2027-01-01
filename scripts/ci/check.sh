@@ -74,7 +74,7 @@ fi
 echo
 echo "== 16. Lint de workflows y YAML =="
 actionlint -no-color .github/workflows/*.yml
-yamllint -c .yamllint.yml .github/workflows .github/ISSUE_TEMPLATE .sops.yaml
+yamllint -c .yamllint.yml .github/workflows .github/ISSUE_TEMPLATE .github/dependabot.yml .sops.yaml
 
 echo
 echo "== 17. Inventario de hosts coherente con el flake =="
