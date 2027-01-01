@@ -28,7 +28,10 @@ Usuario interactivo único: `enerby`.
    `chore/*`, `hotfix/*`. Abrir PR a `dev`; `dev -> qa/staging -> main` sólo
    tras checks verdes; `hotfix/* -> main` y back-merge automático a `dev` vía
    `sync-main-to-dev.yml` (push a `main` o release; conflictos fallan con
-   issue `ci` y job summary sin rama vacía).
+   issue `ci` y job summary sin rama vacía). Los rulesets por rama exigen PR
+   con checks strict `nix-validate`/`pr-policy`, bloquean force-push y aplican
+   el método de merge (`dev`: squash; `main`/`qa/staging`: merge commit) sin
+   bypass para admin.
 6. **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`, `chore:`…),
    firmados idealmente con SSH/GPG; no reescribir ramas protegidas.
 7. **Chequeos obligatorios antes de PR**:
