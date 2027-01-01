@@ -55,7 +55,7 @@ done
 ## Documentación
 
 - `docs/public`: documentación pública de uso y configuración (submódulo público).
-- `docs/internal`: runbooks, decisiones internas y auditorías (submódulo privado; no requerido para el CI público).
+- `docs/internal`: runbooks, decisiones internas y auditorías (submódulo privado; el CI público inicializa solo `docs/public` por HTTPS y no requiere `docs/internal`).
 - Ambos repositorios de documentación tienen CI propio `Docs CI` (`docs-validate`); `docs/public` está protegido por el ruleset `proteccion-docs-main` y `docs/internal` (privado, plan gratuito) documenta su limitación HTTP 403 y aplica controles alternativos (repo privado, CODEOWNERS, CI y revisión en el repo principal).
 - `AGENTS.md`: guía operativa para agentes de IA; `nix-super-skill` vendoreada en `.opencode/`.
 
