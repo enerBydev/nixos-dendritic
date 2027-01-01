@@ -23,7 +23,11 @@ readme="README.md"
 docs_readme="docs/public/README.md"
 docs_hibernation="docs/public/storage-hibernation.md"
 
-for file in "$ops" "$readme" "$docs_readme" "$docs_hibernation"; do
+if [[ ! -f "$ops" ]]; then
+  die "Falta '$ops': inicializa el submódulo público con 'git submodule update --init docs/public' (en CI lo hace el step 'Inicializar submódulo docs/public' de .github/workflows/ci.yml; docs/internal no es necesario)."
+fi
+
+for file in "$readme" "$docs_readme" "$docs_hibernation"; do
   [[ -f "$file" ]] || die "Falta '$file'."
 done
 
