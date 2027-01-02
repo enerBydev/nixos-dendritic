@@ -17,6 +17,7 @@ let
       firefox
       printing
       openssh
+      hardening-common
       firewall-ssh-lan
       dev-rust
       dev-node
