@@ -17,6 +17,7 @@ let
       thunderbird
       printing
       openssh
+      hardening-common
       firewall-ssh-lan
       gaming-steam
       gaming-geforcenow
