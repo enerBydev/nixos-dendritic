@@ -110,7 +110,11 @@ echo "== 24. Runbook de provisión (nixos-install separado de nixos-rebuild) =="
 ./scripts/ci/check-provision-docs.sh
 
 echo
-echo "== 25. Política de ramas y título (si hay variables de PR) =="
+echo "== 25. Runbook de admin de Forgejo (CLI en PATH, config/work-path y contraseña segura) =="
+./scripts/ci/check-forgejo-runbook.sh
+
+echo
+echo "== 26. Política de ramas y título (si hay variables de PR) =="
 if [[ -n "${BASE_REF:-}" && -n "${HEAD_REF:-}" ]]; then
   BASE_REF="$BASE_REF" HEAD_REF="$HEAD_REF" ./scripts/ci/check-branch-policy.sh
 fi

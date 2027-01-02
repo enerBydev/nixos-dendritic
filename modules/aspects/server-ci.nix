@@ -2,9 +2,17 @@
   config,
   ...
 }:
+let
+  dockerModule = config.flake.modules.nixos.container-docker;
+in
 {
-  flake.modules.nixos.server-ci = { ... }: {
-    imports = [ config.flake.modules.nixos.container-docker ];
+  flake.modules.nixos.server-ci = { config, ... }: {
+    imports = [ dockerModule ];
+
+    # Expone la CLI del servicio en `/run/current-system/sw/bin/forgejo` para
+    # operar el bootstrap del admin como `forgejo` (ver
+    # docs/public/operations.md); el módulo de Forgejo no la añade al PATH.
+    environment.systemPackages = [ config.services.forgejo.package ];
 
     services.forgejo = {
       enable = true;
