@@ -114,7 +114,11 @@ echo "== 25. Runbook de admin de Forgejo (CLI en PATH, config/work-path y contra
 ./scripts/ci/check-forgejo-runbook.sh
 
 echo
-echo "== 26. Política de ramas y título (si hay variables de PR) =="
+echo "== 26. Comandos wt documentados y smoke test de worktrunk 0.83.0 =="
+./scripts/ci/check-wt-docs.sh
+
+echo
+echo "== 27. Política de ramas y título (si hay variables de PR) =="
 if [[ -n "${BASE_REF:-}" && -n "${HEAD_REF:-}" ]]; then
   BASE_REF="$BASE_REF" HEAD_REF="$HEAD_REF" ./scripts/ci/check-branch-policy.sh
 fi

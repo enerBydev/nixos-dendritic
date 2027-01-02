@@ -13,6 +13,7 @@ _: {
         jq
         yq
         nodejs_24
+        worktrunk
         nixd
         nil
         nixfmt
