@@ -14,6 +14,7 @@ _: {
         yq
         nodejs_24
         worktrunk
+        zsh
         nixd
         nil
         nixfmt

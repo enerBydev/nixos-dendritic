@@ -7,7 +7,12 @@ in
   flake.modules.nixos.user-enerby = { pkgs, ... }: {
     imports = [ inputs.home-manager.nixosModules.home-manager ];
 
-    programs.zsh.enable = true;
+    programs.zsh = {
+      enable = true;
+      # Home Manager ejecuta el único compinit (programs.zsh.enableCompletion);
+      # desactivamos el global de /etc/zshrc para evitar doble compinit.
+      enableGlobalCompInit = false;
+    };
 
     # Sin hashedPassword/initialPassword a propósito: el repo no almacena
     # contraseñas ni hashes. El bootstrap (passwd enerby desde instalador o
