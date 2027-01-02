@@ -3,8 +3,14 @@
   ...
 }:
 # Bootstrap híbrido e imperativo de Dokploy v0.31.13 en enerbyservice:
-# - El instalador oficial se fija por hash SHA-256 (pkgs.fetchurl) y se ejecuta
-#   como oneshot idempotente sólo si el servicio Swarm `dokploy` no existe.
+# - El instalador oficial se fija por hash SHA-256 (pkgs.fetchurl), se ejecuta
+#   como oneshot idempotente sólo si el servicio Swarm `dokploy` no existe y
+#   se expone en /etc/dokploy-install.sh para actualizaciones manuales con el
+#   mismo script verificado por Nix.
+# - El bootstrap reintenta fallos transitorios (red/registro) con
+#   Restart=on-failure y RestartSec=10s; StartLimitIntervalSec/StartLimitBurst
+#   limitan los reintentos a 10 intentos en 5 minutos. Si el servicio ya existe,
+#   el script sale 0 sin reinstalar y RemainAfterExit evita reinicios.
 # - Requiere red en el primer arranque y confía en el script oficial de
 #   terceros (riesgo de supply-chain mitigado por el hash pineado).
 # - NixOS gestiona Docker, firewall y hardening; Dokploy gestiona sus
@@ -32,6 +38,12 @@
     in
     {
       imports = [ config.flake.modules.nixos.container-docker ];
+
+      # Instalador oficial v0.31.13 verificado por Nix (fetchurl + hash SHA-256)
+      # y accesible en /etc/dokploy-install.sh (symlink al store) para que las
+      # actualizaciones manuales usen exactamente el mismo script auditable:
+      #   sudo bash /etc/dokploy-install.sh update
+      environment.etc."dokploy-install.sh".source = dokployInstaller;
 
       systemd.services = {
         dokploy-bootstrap = {
@@ -63,10 +75,21 @@
             which
             hostname
           ];
+          # Type=oneshot sólo admite Restart=on-failure (nunca on-success/always).
+          # Si el primer arranque falla por red/Docker/registro, systemd reintenta
+          # cada 10s; los límites permiten hasta 10 intentos en 5 minutos antes de
+          # entrar en start-limit-hit. Con el servicio ya creado el script sale 0
+          # y RemainAfterExit mantiene la unidad activa sin reinstalar.
+          unitConfig = {
+            StartLimitIntervalSec = 300;
+            StartLimitBurst = 10;
+          };
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
             TimeoutStartSec = "15min";
+            Restart = "on-failure";
+            RestartSec = "10s";
           };
           script = ''
             set -eu

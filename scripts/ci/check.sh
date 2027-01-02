@@ -52,27 +52,31 @@ echo "== 11. Orden Dokploy (guard raw 3000 antes del bootstrap) =="
 ./scripts/ci/check-dokploy-order.sh
 
 echo
-echo "== 12. Interfaz LAN del servidor (dendritic.lanInterface) =="
+echo "== 12. Actualización Dokploy verificada y reintento del bootstrap =="
+./scripts/ci/check-dokploy-update.sh
+
+echo
+echo "== 13. Interfaz LAN del servidor (dendritic.lanInterface) =="
 ./scripts/ci/check-lan-interface.sh
 
 echo
-echo "== 13. Hardening y exposición del servidor =="
+echo "== 14. Hardening y exposición del servidor =="
 ./scripts/ci/check-server-hardening.sh
 
 echo
-echo "== 14. Cobertura de hardening común y firewall de los 5 hosts =="
+echo "== 15. Cobertura de hardening común y firewall de los 5 hosts =="
 ./scripts/ci/check-hardening-coverage.sh
 
 echo
-echo "== 15. Acceso interno del servidor (paneles sólo Tailscale/loopback) =="
+echo "== 16. Acceso interno del servidor (paneles sólo Tailscale/loopback) =="
 ./scripts/ci/check-server-access.sh
 
 echo
-echo "== 16. Consumidores de secretos (LoadCredential/permisos) =="
+echo "== 17. Consumidores de secretos (LoadCredential/permisos) =="
 ./scripts/ci/check-secret-consumers.sh
 
 echo
-echo "== 17. Secretos (gitleaks) =="
+echo "== 18. Secretos (gitleaks) =="
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   gitleaks git --no-banner --redact --exit-code 1 .
 else
@@ -80,53 +84,53 @@ else
 fi
 
 echo
-echo "== 18. Lint de workflows y YAML =="
+echo "== 19. Lint de workflows y YAML =="
 actionlint -no-color .github/workflows/*.yml
 yamllint -c .yamllint.yml .github/workflows .github/ISSUE_TEMPLATE .github/dependabot.yml .sops.yaml
 
 echo
-echo "== 19. Configuración de CI (CODEOWNERS, pins SHA, JSON release) =="
+echo "== 20. Configuración de CI (CODEOWNERS, pins SHA, JSON release) =="
 ./scripts/ci/check-ci-config.sh
 
 echo
-echo "== 20. Consistencia de labels de GitHub (plantillas/Dependabot vs script) =="
+echo "== 21. Consistencia de labels de GitHub (plantillas/Dependabot vs script) =="
 ./scripts/ci/check-github-labels.sh
 
 echo
-echo "== 21. Inventario de hosts coherente con el flake =="
+echo "== 22. Inventario de hosts coherente con el flake =="
 ./scripts/ci/check-host-inventory.sh
 
 echo
-echo "== 22. Shell scripts =="
+echo "== 23. Shell scripts =="
 mapfile -t SHELL_SCRIPTS < <(find scripts -type f -name '*.sh' | sort)
 shellcheck "${SHELL_SCRIPTS[@]}"
 
 echo
-echo "== 23. Privacidad: sin UUIDs de hardware reales en documentación pública =="
+echo "== 24. Privacidad: sin UUIDs de hardware reales en documentación pública =="
 ./scripts/ci/check-no-hardware-uuids.sh
 
 echo
-echo "== 24. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
+echo "== 25. Privacidad: sin UUIDs de hardware reales en el índice git de _hardware =="
 ./scripts/ci/check-tracked-hardware.sh
 
 echo
-echo "== 25. Runbook de provisión (nixos-install separado de nixos-rebuild) =="
+echo "== 26. Runbook de provisión (nixos-install separado de nixos-rebuild) =="
 ./scripts/ci/check-provision-docs.sh
 
 echo
-echo "== 26. Runbook de admin de Forgejo (CLI en PATH, config/work-path y contraseña segura) =="
+echo "== 27. Runbook de admin de Forgejo (CLI en PATH, config/work-path y contraseña segura) =="
 ./scripts/ci/check-forgejo-runbook.sh
 
 echo
-echo "== 27. zsh: compinit único en Home Manager (NixOS global desactivado) y completions/carapace =="
+echo "== 28. zsh: compinit único en Home Manager (NixOS global desactivado) y completions/carapace =="
 ./scripts/ci/check-zsh-compinit.sh
 
 echo
-echo "== 28. Comandos wt documentados y smoke test de worktrunk 0.83.0 =="
+echo "== 29. Comandos wt documentados y smoke test de worktrunk 0.83.0 =="
 ./scripts/ci/check-wt-docs.sh
 
 echo
-echo "== 29. Política de ramas y título (si hay variables de PR) =="
+echo "== 30. Política de ramas y título (si hay variables de PR) =="
 if [[ -n "${BASE_REF:-}" && -n "${HEAD_REF:-}" ]]; then
   BASE_REF="$BASE_REF" HEAD_REF="$HEAD_REF" ./scripts/ci/check-branch-policy.sh
 fi
